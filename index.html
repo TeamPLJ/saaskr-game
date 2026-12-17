@@ -2070,17 +2070,20 @@ const STAGES = {
       { id:"acct",   text:"뚫린 계정 잠그기" },
       { id:"report", text:"사고 보고서 제출" }
     ],
-    orders: {
-      start:   "새벽에 미안. srv-web01에 로그인 실패가 쏟아지고 있어. guide 폴더 01부터 열고, auth.log부터 확인해.",
-      seen:    "같은 IP가 계속 두드리고 있지? 몇 번, 어떤 간격인지 봐. 비밀번호 몇 번 틀린 직원이랑은 구분하고.",
-      blocked: "좋아, 일단 막혔어. 근데 이런 놈들은 IP 바꿔서 또 와. 로그 계속 지켜봐.",
-      reattack:"또 왔다! IP는 다른데 패턴이 똑같아. 찾아서 막아.",
-      cleared: "공격은 멈췄어. 혹시 이미 들어온 계정은 없는지 Accepted 줄 확인하고, 있으면 잠가.",
-      locked:  "깔끔하네. report로 보고서 올려.",
-      warn80:  "곧 뚫린다! 지금 막아!",
-      wrongIp: "야, 방금 막은 거 영업팀 김 대리야. 비밀번호 세 번 틀리고 들어온 거잖아. 풀어 줘.",
-      undo:    "그래, 실수는 바로 고치면 돼.",
-      wrongUser: "kim은 사내 IP에서 들어온 거야. 잠글 건 공격자 IP로 들어온 계정이고."
+    orders: {                   /* 이슈 #7 「보안 파트장 대사 원칙」: 1~2문장 · 사실 하나 + 지시 하나 · 명령어 문법과 정답 값은 말하지 않음 */
+      start:   "srv-web01에 로그인 실패가 쏟아지고 있다. guide 메모부터 보고 로그 확인해.",
+      retry:   "처음부터 다시 정리해. 끝까지 확인하고 보고해.",
+      seen:    ["auth.log에서 같은 IP가 계속 두드리고 있지? 그 IP부터 방화벽에서 막아.",
+                "사내망 직원 IP까지 막으면 업무 멈춘다. 확인하고 막아."],
+      blocked: "일단 막혔다. 이런 놈들은 IP 바꿔서 또 오니까 로그 계속 봐.",
+      reattack:"IP만 바꿔서 또 왔다. 같은 패턴 찾아서 막아.",
+      cleared: "공격은 멈췄다. 이미 들어온 계정 없는지 확인해.",
+      locked:  "정리 끝났네. 보고서 올려.",
+      warn50:  "절반 넘었다. 빨리 막아.",
+      warn80:  "80%다. 지금 못 막으면 뚫린다.",
+      wrongIp: "방금 막은 거 영업팀 김 대리야. 세 번 틀리고 들어온 직원이다. 풀어.",
+      undo:    "됐다. 막기 전에 한 번 더 확인해.",
+      wrongUser: "kim은 사내 IP에서 들어온 직원이야. 공격자 IP로 들어온 계정을 찾아."
     },
     hints: {                    /* 이슈 #7 💡 */
       s1: "guide 폴더의 01부터 여세요",
@@ -2096,22 +2099,22 @@ const STAGES = {
       { q:"뚫린 계정은?", a:["root", "admin", "backup", "kim", "없음"], ok:2, miss:"뚫린 계정 — 정답은 backup" }
     ],
     ranks: {                    /* 이슈 #7 등급 · 파트장 · 한 줄 */
-      S: { title:"완벽한 대응",   say:"보고서 확인했어. 공격자 두 명 다 막고, 들어온 계정까지 잠갔네. 직원은 한 명도 안 막았고. 솔직히 신입한테 기대한 것보다 훨씬 잘했어. 오늘은 들어가서 자." },
-      A: { title:"공격은 완벽하게", say:"공격은 완벽하게 막았어. 보고서만 조금 더 꼼꼼히 쓰면 되겠다." },
-      B: { title:"서버는 지켰다", say:"서버는 지켰어. 근데 직원까지 막으면 아침에 내가 혼나. 보안은 '다 막기'가 아니라 '골라 막기'야." },
-      C: { title:"이미 들어온 계정", say:"IP는 다 막았는데, 이미 들어온 계정이 그대로야. 실제였으면 그 계정으로 또 들어왔을 거야." }
+      S: { title:"완벽한 대응",   say:"공격자 둘 다 막고 들어온 계정까지 잠갔네. 직원은 한 명도 안 막았고. 수고했다, 들어가서 자." },
+      A: { title:"공격은 완벽하게", say:"공격은 다 막았네. 보고서만 꼼꼼히 써." },
+      B: { title:"서버는 지켰다", say:"서버는 지켰는데 직원까지 막았다. 막기 전에 확인해." },
+      C: { title:"이미 들어온 계정", say:"IP는 다 막았는데 들어온 계정이 그대로다. 로그 끝까지 봐." }
     },
     fails: {                    /* 이슈 #7 실패 시나리오 */
-      F1:  { title:"경보를 보고만 있었다", say:"…늦었어. 로그도 안 열어 보는 사이에 root로 들어왔어.",
+      F1:  { title:"경보를 보고만 있었다", say:"로그도 안 보는 사이에 root로 들어왔다. 경위서 써서 올려.",
              what:"로그를 한 번도 보지 못한 사이 공격자가 root 비밀번호를 맞혔어요.",
              next:"경보가 울리면 먼저 로그부터. guide 01을 열고 cd logs → cat auth.log" },
-      F2o: { title:"엉뚱한 사람을 막았다", say:"막은 건 김 대리였고, 진짜 공격자는 그대로였어.",
+      F2o: { title:"엉뚱한 사람을 막았다", say:"막은 건 김 대리였다. 진짜 공격자는 그대로 들어왔어.",
              what:"정상 직원을 막는 동안 진짜 공격자(203.0.113.47)가 들어왔어요.",
              next:"횟수와 간격을 비교해 보세요. 3번 틀리고 성공한 사람과, 수백 번 같은 간격으로 틀리는 IP." },
-      F2:  { title:"범인을 보고도 놓쳤다", say:"같은 IP가 수백 번 두드리는 걸 봤잖아. 왜 안 막았어?",
+      F2:  { title:"범인을 보고도 놓쳤다", say:"같은 IP가 계속 두드리는 거 봤지? 안 막으니까 그대로 들어왔다.",
              what:"203.0.113.47이 계속 두드리다 결국 들어왔어요.",
              next:"같은 계정을 같은 간격으로 두드리는 IP가 공격이에요. ufw deny from + IP" },
-      F3:  { title:"IP만 바뀌었을 뿐", say:"하나 막고 안심했지? IP만 바꿔서 그대로 들어왔잖아.",
+      F3:  { title:"IP만 바뀌었을 뿐", say:"하나 막고 손 놨지? IP만 바꿔서 다시 들어왔다.",
              what:"첫 IP를 막자 공격자는 203.0.113.88로 갈아타 같은 방식으로 다시 왔고, backup 계정으로 들어왔어요.",
              next:"하나 막았다고 끝이 아니에요. IP보다 패턴을 보면 같은 패턴의 새 IP가 있어요." }
     },
@@ -2201,7 +2204,7 @@ function startTutorial(){
   RD.setFS({ type:"dir", children:{ "srv-web01": { type:"dir", open:true, children:{ guide:{ type:"dir", open:true, children:{} }, notes:{ type:"dir", open:true, children:{} } } } } },
     { home:["srv-web01"], cwd:["srv-web01", "guide"] });
   RD.setStage("TUTORIAL", "출근 첫날");
-  RD.setOrders([{ text:"어서 와. 선배가 남긴 메모부터 읽어 봐. 터미널 쓰는 법은 거기 다 있어." }]);
+  RD.setOrders([{ text:"선배가 남긴 메모부터 읽어 봐. 터미널 쓰는 법은 거기 다 있다." }]);
   RD.setTurn(1); RD.setAP(CONFIG.apPerTurn, CONFIG.apPerTurn); RD.setScore(0);
   RD.setProgress(0); RD.setGaugeState("stopped");
   RD.clearTerminal(); RD.clearNotices(); RD.lockInput(false);
@@ -2218,7 +2221,7 @@ const STAGE_CMDS = [            /* [이름, 행동력, 설명(마우스를 올�
   ["ufw","●0~3","방화벽 (deny 3 · delete 2 · status 0)"], ["passwd","●3","계정 잠금"], ["hint","●1","힌트 (감점)"],
   ["end","","턴 넘기기"], ["report","","사고 보고서"], ["help","","명령어와 비용"]
 ];
-function startStage(no){
+function startStage(no, opt = {}){
   const st = STAGES[no];
   G = { no, st, turn:1, ap:CONFIG.apPerTurn, gauge:CONFIG.gaugeStart,
     seenLog:false, grepped:false, blocked:new Set(), fpIPs:new Set(), fpEver:0, fpUndone:0,
@@ -2232,13 +2235,13 @@ function startStage(no){
   RD.setTurn(1); RD.setAP(G.ap, CONFIG.apPerTurn); RD.setScore(0);
   RD.setProgress(G.gauge, { bump:true }); RD.setGaugeState("running");
   RD.lockInput(false);
-  order("start");
+  order(opt.retry ? "retry" : "start");
   RD.openFile(segs(st.guides.g1));
   RD.printHTML(`<span class="m">${esc(st.no)} · ${esc(st.name)} — 턴마다 행동력 ${CONFIG.apPerTurn}. <b>help</b>로 명령어와 비용을 볼 수 있어요.</span>`);
   event("🚨", "경보 발생");
   later(400, () => RD.notify({ type:"attack", body:"[ALERT 02:14:07] auth.log — 실패한 로그인 312건 / 60초", ttl:8000 }));
 }
-function order(key){ if (G) RD.setOrders([{ text: esc(G.st.orders[key]) }]); }
+function order(key){ if (G) RD.setOrders([].concat(G.st.orders[key]).map(t => ({ text: esc(t) }))); }
 function event(icon, text, pts){ G.timeline.push({ turn:G.turn, icon, text, pts }); }
 const active = () => {
   const [a1, a2] = G.st.attackers;
@@ -2269,7 +2272,7 @@ function bumpGauge(d){
   G.gauge = Math.max(0, Math.min(100, G.gauge + d));
   RD.setProgress(G.gauge, { bump: d > 0 });
   if (d > 0){
-    if (G.gauge >= 50 && !G.warned[50]){ G.warned[50] = 1; RD.notify({ type:"attack", body:"[WARN] 공격 진행도 50%" }); }
+    if (G.gauge >= 50 && !G.warned[50]){ G.warned[50] = 1; RD.notify({ type:"attack", body:"[WARN] 공격 진행도 50%" }); if (G.gauge < 80) order("warn50"); }
     if (G.gauge >= 80 && !G.warned[80]){ G.warned[80] = 1; RD.notify({ type:"attack", body:"[WARN] 곧 뚫립니다! 남은 공격부터 막아요", ttl:0 }); order("warn80"); }
   }
   if (G.gauge >= 100) fail();
@@ -2592,7 +2595,7 @@ function showResult(win){
     });
     root.querySelector("#rRank").onclick = () => { drawBoard(root, loadRank(), -1); };
   }
-  root.querySelector("#rRetry").onclick = () => { hideResult(); startStage(G.no); };
+  root.querySelector("#rRetry").onclick = () => { hideResult(); startStage(G.no, { retry:true }); };
   root.querySelector("#rExplain").onclick = () => root.querySelector("#rCard").classList.toggle("hidden");
   armResIdle();
   later(50, () => (root.querySelector("#rNick") || root.querySelector("#rRetry")).focus());
