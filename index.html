@@ -2,8 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROOT DEFENSE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath fill=%22%235cc8d6%22 fill-rule=%22evenodd%22 d=%22M10 6h44v30L32 58 10 36V6zm6 6v21.5L32 49.5l16-16V12H16z%22/%3E%3Cpath fill=%22%233ddc84%22 d=%22M20 20h6v4h4v4h4v4h-4v4h-4v4h-6v-4h4v-4h4v-4h-4v-4h-4v-4zm16 16h10v4H36v-4z%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="ROOT DEFENSE 해킹 방어 퍼즐 게임의 화면 틀. 어두운 배경에 윈도우 95식 창 테두리와 오른쪽 동그라미 창 버튼을 단 목표·지시사항, DISPLAY, EXPLORER, TERMINAL 창과 상단 공격 진행도 게이지, 오른쪽 위 알림 팝업과 열고 닫는 알림 센터가 있다. 터미널 게임, 보안 관제 화면, 블루팀 시뮬레이션 UI.">
 <meta name="description" content="해커가 아니라, 해커를 막는 사람이 되는 터미널 기반 모의 해킹 방어 퍼즐 웹게임">
 <style>
 :root{
@@ -11,12 +14,13 @@
   --head:#5cc8d6; --text:#d6e2e6; --muted:#7c929b; --dim:#4f6670;
   --green:#3ddc84; --yellow:#f2c14e; --red:#ff5d5d; --orange:#ff9a3c;
   --blue:#2f6fe0; --cyan:#7fd6ff; --purple:#b48cff;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --mono:"D2Coding","JetBrains Mono","SF Mono",Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic",monospace;
   --side-w:260px; --radius:8px;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:14px/1.6 var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--text);font:14px/1.6 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 .hidden{display:none!important}
 
@@ -25,7 +29,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;
   background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:8px 16px;min-height:52px}
 .tb-left{display:flex;align-items:center;gap:10px;min-width:0}
-.tb-left .stage{color:var(--head);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 로고 자리: 가로형 워드마크 viewBox 0 0 240 40 의 <svg> 를 #logo 안에 넣는다 */
+.logo{display:flex;align-items:center;height:32px;width:192px;max-width:100%;color:var(--head);--logo-main:var(--head);--logo-accent:var(--green)}
+.logo svg{height:100%;width:auto;max-width:100%;display:block}
+.logo .ph{font-weight:800;letter-spacing:.12em;font-size:16px;white-space:nowrap}
+.stage{padding:8px 12px 2px;color:var(--head);font-size:13px;letter-spacing:.02em;line-height:1.4}
+.stage b{display:block;color:var(--text);font-size:14px;letter-spacing:0}
 .tb-right{display:flex;justify-content:flex-end;align-items:center;gap:14px;color:var(--muted);font-size:13px;white-space:nowrap}
 .tb-right b{color:var(--text);font-weight:500}
 .ap{display:inline-flex;gap:4px;vertical-align:middle;margin-left:4px}
@@ -45,7 +54,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .panel-h small{letter-spacing:0;color:var(--muted);font-size:12px}
 .center{display:grid;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);gap:10px;min-height:0}
 
-/* ── 목표 · 메모 (왼쪽, 접힘) ───────────── */
+/* ── 목표 · 지시사항 (왼쪽, 접힘) ───────────── */
 #side{position:relative}
 #side .rail{display:none}
 #app.side-collapsed #side .rail{display:flex}
@@ -66,13 +75,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .goal.now .box{color:var(--green)}
 .goal.flash{animation:goalFlash .9s ease}
 @keyframes goalFlash{0%{background:rgba(61,220,132,.35)}100%{background:transparent}}
-.memo-h{border-top:1px solid var(--line)}
-.memo{list-style:none;margin:0;padding:10px 14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px;font-size:13px}
-.memo li{color:var(--text);animation:memoIn .35s ease}
-.memo li::before{content:"· ";color:var(--muted)}
-.memo .k{color:var(--muted)}
-.memo .ip{color:var(--cyan)}
-@keyframes memoIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.orders-h{border-top:1px solid var(--line)}
+.orders{margin:0;padding:10px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.order{display:grid;grid-template-columns:28px 1fr;gap:8px;animation:slideIn .35s ease}
+.order .av{width:28px;height:28px;display:grid;place-items:center;background:var(--title1);color:#fff;font-weight:700;font-size:12px;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo)}
+.order .from{color:var(--head);font-size:12px}
+.order .from small{color:var(--dim);margin-left:6px}
+.order .txt{margin-top:3px;padding:7px 10px;background:var(--panel-2);color:var(--text);line-height:1.55;
+  box-shadow:inset 1px 1px 0 var(--hi2),inset -1px -1px 0 var(--lo)}
+.order .txt code{color:var(--green)}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
 .side-backdrop{display:none}
 
 /* ── 공격 진행도 (가운데) ──────────────── */
@@ -200,6 +213,154 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 @keyframes life{from{width:100%}to{width:0}}
 @keyframes alarm{50%{box-shadow:0 0 0 6px rgba(255,93,93,.25)}}
 
+
+/* ── 창 스타일: 윈도우 95 테두리 + 맥식 버튼(오른쪽, 모양만) ── */
+:root{--radius:0px;--hi:#46707f;--hi2:#264451;--lo:#02070a;--lo2:#08151b;--title1:#0b2f63;--title2:#16758f}
+.raised,.panel,.topbar,.toast,.suggest{border:0!important;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 var(--hi2),inset -2px -2px 0 var(--lo2)}
+.panel{padding:3px;gap:0}
+.topbar{padding:8px 16px}
+.panel-h{justify-content:flex-start;background:linear-gradient(90deg,var(--title1),var(--title2));color:#fff;font-weight:700;
+  letter-spacing:.1em;padding:3px 6px 3px 8px;min-height:26px;border-bottom:0}
+.panel-h small{margin-left:auto;color:rgba(255,255,255,.7);font-weight:400}
+.orders-h{background:none;color:var(--head);font-weight:400;margin-top:4px;
+  box-shadow:inset 0 1px 0 var(--lo),inset 0 2px 0 var(--hi2)}
+.lights{display:inline-flex;gap:6px;margin-left:auto;padding-left:10px;flex:none}
+.panel-h small + .lights{margin-left:0}
+.lights i{position:relative;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.lights .min{--c:#febc2e} .lights .max{--c:#28c840} .lights .cls{--c:#ff5f57}
+.sunken,.doc,.tree,.log,.orders,.goals,.inbox,.g-track{
+  box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi),inset 2px 2px 0 var(--lo2),inset -2px -2px 0 var(--hi2)}
+.doc,.tree,.log,.orders,.goals{background:#081419;margin:4px 0 0}
+.crumb{margin-top:4px}
+.goals{margin-top:4px;flex:none}
+.goal,.node,.suggest li{border-radius:0}
+.fold,.side-btn{background:#1b3440;color:var(--text);border:0;border-radius:0;padding:0 6px;min-width:20px;height:20px;line-height:20px;font-size:11px;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset -2px -2px 0 var(--lo2)}
+.fold:active,.side-btn:active{box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi)}
+.fold:hover{background:#244452}
+.side-btn{height:26px;line-height:26px;padding:0 10px;font-size:13px;color:var(--head)}
+.rail{background:linear-gradient(180deg,var(--title1),var(--title2))}
+.rail .v{color:#fff}
+.welcome{border-radius:0;border:1px dashed var(--dim)}
+.inbox{border:0;border-radius:0;background:#081419}
+.inbox:focus-within{outline:1px dotted var(--head);outline-offset:2px}
+.suggest{border-radius:0;background:var(--panel)}
+.g-track{border:0;border-radius:0;height:18px;padding:3px}
+.g-fill{border-radius:0;top:3px;bottom:3px;left:3px;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px)}
+.g-fill::before,.g-fill::after{border-radius:0}
+.toast{border-radius:0;background:var(--panel);padding:12px 12px 14px 14px}
+.toast::before{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:3px;background:var(--tc)}
+.toast .x{background:#1b3440;width:18px;height:18px;padding:0;font-size:13px;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo)}
+
+
+/* ── 알림 센터 (오른쪽에서 열림) ── */
+.nc-btn{position:relative;display:inline-grid;place-items:center;width:26px;height:26px;background:#1b3440;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset -2px -2px 0 var(--lo2)}
+.nc-btn:active,.nc-btn[aria-expanded="true"]{box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi);background:#132a35}
+.nc-btn svg{width:14px;height:14px;fill:var(--text)}
+.nc-badge{position:absolute;top:-6px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--red);color:#fff;
+  font-size:10px;line-height:16px;font-weight:700;text-align:center;animation:badgePop .3s ease}
+@keyframes badgePop{0%{transform:scale(.4)}70%{transform:scale(1.2)}100%{transform:none}}
+.nc{position:fixed;top:10px;right:10px;bottom:10px;width:min(360px,calc(100vw - 20px));z-index:60;display:flex;flex-direction:column;padding:3px;
+  background:rgba(13,30,38,.74);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 var(--hi2),inset -2px -2px 0 var(--lo2),0 20px 60px rgba(0,0,0,.55);
+  transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .38s cubic-bezier(.2,.9,.25,1),visibility 0s .38s}
+.nc.open{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.9,.25,1),visibility 0s}
+.nc .panel-h .nc-close{margin-left:auto;font-weight:400;letter-spacing:0}
+.nc-list{list-style:none;margin:0;padding:10px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+.nc-item{position:relative;display:grid;grid-template-columns:26px 1fr;gap:10px;padding:10px 12px 10px 14px;background:rgba(8,20,25,.78);
+  box-shadow:inset 1px 1px 0 var(--hi2),inset -1px -1px 0 var(--lo);animation:slideIn .3s ease}
+.nc-item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--tc)}
+.nc-item[data-type="attack"]{--tc:var(--red)} .nc-item[data-type="hint"]{--tc:var(--cyan)}
+.nc-item[data-type="ok"]{--tc:var(--green)} .nc-item[data-type="info"]{--tc:var(--purple)}
+.nc-item .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--tc);color:#08161c;font-weight:800;font-size:13px}
+.nc-item .tt{display:flex;justify-content:space-between;gap:8px;color:var(--tc);font-size:13px;font-weight:700}
+.nc-item .when{color:var(--muted);font-weight:400;font-size:12px;white-space:nowrap}
+.nc-item .bd{color:var(--text);font-size:13px;word-break:break-word}
+.nc-item .bd code{color:var(--green)}
+.nc-item.new{animation:slideIn .3s ease,ncNew 1.2s ease}
+@keyframes ncNew{0%{background:rgba(127,214,255,.25)}100%{background:rgba(8,20,25,.78)}}
+.nc-empty{position:absolute;inset:34px 0 0;display:grid;place-items:center;color:var(--muted);pointer-events:none}
+.toast{cursor:pointer}
+
+/* 터미널 · 로그 · 명령어는 칸이 맞아야 해서 고정폭 */
+.log,.composer,#cmd,.suggest,.doc.is-log,.doc .cmd,.g-num{font-family:var(--mono)}
+
+/* ── 시작화면: 뚫리기 직전의 터미널 (이슈 #8) ── */
+.boot{position:fixed;inset:0;z-index:100;display:grid;grid-template-columns:minmax(0,760px);justify-content:center;align-content:center;padding:16px;background:var(--bg);
+  font-family:var(--mono);color:var(--green);text-shadow:0 0 6px rgba(61,220,132,.45);overflow:auto}
+.boot::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.boot::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 3px var(--red),inset 0 0 40px rgba(255,93,93,.35);opacity:0}
+.boot.flash::after{animation:bFlash .5s ease-in-out 2}
+@keyframes bFlash{50%{opacity:1}}
+.boot.hide{animation:bOut .45s ease forwards}
+@keyframes bOut{to{opacity:0;visibility:hidden}}
+.b-frame{position:relative;width:100%;min-height:min(560px,calc(100dvh - 32px));display:flex;flex-direction:column;gap:14px;padding:16px 22px 22px;
+  background:#081419;box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 var(--hi2),inset -2px -2px 0 var(--lo2)}
+.b-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;text-shadow:none}
+.b-sound{display:grid;place-items:center;width:30px;height:26px;background:#1b3440;color:var(--muted);
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset -2px -2px 0 var(--lo2)}
+.b-sound svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+.b-sound[aria-pressed="true"]{color:var(--green);box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi)}
+.b-sound .on{display:none} .b-sound[aria-pressed="true"] .on{display:inline} .b-sound[aria-pressed="true"] .off{display:none}
+.b-log{min-height:5.6em;font-size:14px;line-height:1.6}
+.b-log .ln{white-space:pre-wrap}
+.b-log .alert{color:var(--red);text-shadow:0 0 6px rgba(255,93,93,.5)}
+.b-title{display:flex;flex-direction:column;align-items:center;gap:10px;margin:auto 0;text-align:center}
+.b-logo{position:relative;width:min(420px,86%);aspect-ratio:6/1;--logo-main:var(--head);--logo-accent:var(--green);filter:drop-shadow(0 0 8px rgba(92,200,214,.45))}
+.b-logo svg{position:absolute;inset:0;width:100%;height:100%}
+.b-logo .g1,.b-logo .g2{opacity:0;mix-blend-mode:screen}
+.b-logo .g1{--logo-main:var(--red);--logo-accent:var(--red)}
+.b-logo .g2{--logo-main:var(--cyan);--logo-accent:var(--cyan)}
+.b-logo.glitch .base{animation:gBase 1s steps(1) both}
+.b-logo.glitch .g1{animation:gSlice1 1s steps(1) both}
+.b-logo.glitch .g2{animation:gSlice2 1s steps(1) both}
+@keyframes gBase{0%{opacity:0}15%{opacity:1;transform:translateX(-3px)}30%{transform:translateX(2px)}45%{opacity:.6}60%{opacity:1;transform:none}}
+@keyframes gSlice1{0%{opacity:1;clip-path:inset(10% 0 60% 0);transform:translateX(-8px)}20%{clip-path:inset(55% 0 20% 0);transform:translateX(6px)}
+  40%{clip-path:inset(30% 0 45% 0);transform:translateX(-4px)}60%{clip-path:inset(70% 0 5% 0);transform:translateX(3px)}80%,100%{opacity:0}}
+@keyframes gSlice2{0%{opacity:1;clip-path:inset(60% 0 15% 0);transform:translateX(7px)}20%{clip-path:inset(5% 0 70% 0);transform:translateX(-6px)}
+  40%{clip-path:inset(40% 0 35% 0);transform:translateX(5px)}60%{clip-path:inset(15% 0 60% 0);transform:translateX(-2px)}80%,100%{opacity:0}}
+.b-sub{margin:0;color:var(--text);font-size:15px;letter-spacing:.04em;text-shadow:0 0 6px rgba(214,226,230,.25);min-height:1.6em}
+.b-gauge{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);text-shadow:none;white-space:nowrap}
+.b-gauge .bar{letter-spacing:-.5px;color:var(--yellow);text-shadow:0 0 6px currentColor;transition:color .4s}
+.b-gauge b{min-width:3em;color:var(--yellow);transition:color .4s}
+.b-gauge[data-level="warn"] .bar,.b-gauge[data-level="warn"] b{color:var(--orange)}
+.b-gauge[data-level="danger"] .bar,.b-gauge[data-level="danger"] b{color:var(--red)}
+.b-gauge[data-level="safe"] .bar,.b-gauge[data-level="safe"] b{color:var(--green)}
+.b-prompt{display:flex;flex-direction:column;gap:6px}
+.b-line{display:flex;align-items:center;gap:8px;font-size:15px}
+.b-line .ps{color:var(--green);white-space:nowrap}
+#bCmd{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:16px;caret-color:var(--green);text-shadow:inherit}
+#bCmd::placeholder{color:var(--dim);text-shadow:none}
+.b-out{font-size:14px;color:var(--muted);text-shadow:none;white-space:pre-wrap;min-height:1.4em}
+.b-out .err{color:var(--red)} .b-out .ok{color:var(--green);text-shadow:0 0 6px rgba(61,220,132,.45)}
+.b-go{align-self:center;margin-top:10px;display:inline-flex;align-items:center;gap:10px;padding:9px 16px 9px 14px;
+  background:#1b3440;color:var(--text);font:inherit;font-size:14px;text-shadow:none;cursor:pointer;
+  box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 var(--hi2),inset -2px -2px 0 var(--lo2)}
+.b-go .arr{color:var(--green);font-size:12px;animation:goNudge 1.2s ease-in-out infinite}
+.b-go kbd{font:inherit;font-size:12px;padding:1px 6px;color:var(--muted);background:#0b1d24;box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi2)}
+.b-go:hover{background:#21404d;color:#fff}
+.b-go:hover .arr{color:var(--green)}
+.b-go:active{box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi),inset 2px 2px 0 var(--lo2);transform:translate(1px,1px)}
+.b-go:focus-visible{outline:1px dotted var(--text);outline-offset:-5px}
+@keyframes goNudge{50%{transform:translateX(4px)}}
+.b-wipe{position:fixed;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(61,220,132,.9) 40%,var(--green));transform:translateX(-100%)}
+.boot.go .b-wipe{animation:wipe .7s cubic-bezier(.6,0,.3,1) forwards}
+@keyframes wipe{to{transform:translateX(100%)}}
+.b-hidden{visibility:hidden}
+@media (max-width:520px){
+  .boot{padding:10px}
+  .b-frame{padding:12px 14px 18px;min-height:calc(100dvh - 20px)}
+  .b-log,.b-gauge,.b-out{font-size:12.5px}
+  .b-line{font-size:14px}
+  .b-sub{font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){.boot.flash::after,.b-logo.glitch *,.boot.go .b-wipe,.b-go{animation:none!important}}
+
 /* ── 좁은 화면 ───────────────────────── */
 @media (max-width:1100px){
   :root{--side-w:220px}
@@ -214,7 +375,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
   .side-btn{display:inline-block;white-space:nowrap;flex:none}
   .tb-right{gap:10px;font-size:12px}
   .main,#app.side-collapsed .main{display:flex;flex-direction:column}
-  #side{position:fixed;z-index:40;top:0;left:0;bottom:0;width:min(300px,84vw);border-radius:0 var(--radius) var(--radius) 0;
+  #side{position:fixed;z-index:40;top:0;left:0;bottom:0;width:min(300px,84vw);
     transform:translateX(-105%);transition:transform .28s ease}
   #app.side-open #side{transform:none}
   #app #side .rail{display:none!important}
@@ -239,11 +400,35 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 </style>
 </head>
 <body>
+<div class="boot" id="boot" role="dialog" aria-label="시작 화면">
+  <div class="b-frame">
+    <div class="b-top"><span id="bClock">srv-web01 · 02:14:07</span>
+      <button class="b-sound" id="bSound" aria-pressed="false" aria-label="소리 켜기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="on" d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8"/><path class="off" d="M11 6l4 4M15 6l-4 4"/></svg></button>
+    </div>
+    <div class="b-log" id="bLog"></div>
+    <div class="b-title b-hidden" id="bTitle"><div class="b-logo" id="bLogo"></div><p class="b-sub" id="bSub"></p></div>
+    <div class="b-gauge b-hidden" id="bGauge" data-level="safe">공격 진행도 <span class="bar" id="bBar"></span><b id="bPct">0%</b></div>
+    <div class="b-prompt b-hidden" id="bPrompt">
+      <div class="b-line"><span class="ps">admin@srv-web01:~$</span><input id="bCmd" placeholder="defend" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="명령어 입력 (defend)"></div>
+      <div class="b-out" id="bOut" aria-live="polite"></div>
+      <button class="b-go" id="bGo"><span class="arr" aria-hidden="true">▶</span>입력 또는 Enter로 시작<kbd aria-hidden="true">↵</kbd></button>
+    </div>
+  </div>
+  <div class="b-wipe"></div>
+</div>
 <div id="app">
   <header class="topbar">
     <div class="tb-left">
-      <button class="side-btn" id="sideOpen" aria-label="목표 · 메모 열기">☰ 목표</button>
-      <span class="stage" id="stageTitle">STAGE 1 · 새벽의 로그인 폭주</span>
+      <button class="side-btn" id="sideOpen" aria-label="목표 · 지시사항 열기">☰ 목표</button>
+      <div class="logo" id="logo" role="img" aria-label="ROOT DEFENSE">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 40">
+          <path fill="var(--logo-main, #5cc8d6)" fill-rule="evenodd" d="M14 6h24v16L26 34 14 22V6zm3 3v11.8l9 9 9-9V9H17z"/>
+          <path fill="var(--logo-accent, #3ddc84)" d="M19 14h3v2h2v2h2v2h-2v2h-2v2h-3v-2h2v-2h2v-2h-2v-2h-2v-2zm8 8h6v2h-6v-2z"/>
+          <path fill="var(--logo-accent, #3ddc84)" d="M50 13h8v2h-8zM50 15h2v2h-2zM58 15h2v2h-2zM50 17h2v2h-2zM58 17h2v2h-2zM50 19h8v2h-8zM50 21h2v2h-2zM54 21h2v2h-2zM50 23h2v2h-2zM56 23h2v2h-2zM50 25h2v2h-2zM58 25h2v2h-2zM66 13h6v2h-6zM64 15h2v2h-2zM72 15h2v2h-2zM64 17h2v2h-2zM72 17h2v2h-2zM64 19h2v2h-2zM72 19h2v2h-2zM64 21h2v2h-2zM72 21h2v2h-2zM64 23h2v2h-2zM72 23h2v2h-2zM66 25h6v2h-6zM80 13h6v2h-6zM78 15h2v2h-2zM86 15h2v2h-2zM78 17h2v2h-2zM86 17h2v2h-2zM78 19h2v2h-2zM86 19h2v2h-2zM78 21h2v2h-2zM86 21h2v2h-2zM78 23h2v2h-2zM86 23h2v2h-2zM80 25h6v2h-6zM92 13h10v2h-10zM96 15h2v2h-2zM96 17h2v2h-2zM96 19h2v2h-2zM96 21h2v2h-2zM96 23h2v2h-2zM96 25h2v2h-2z"/>
+          <path fill="var(--logo-main, #5cc8d6)" d="M114 13h8v2h-8zM114 15h2v2h-2zM122 15h2v2h-2zM114 17h2v2h-2zM122 17h2v2h-2zM114 19h2v2h-2zM122 19h2v2h-2zM114 21h2v2h-2zM122 21h2v2h-2zM114 23h2v2h-2zM122 23h2v2h-2zM114 25h8v2h-8zM128 13h10v2h-10zM128 15h2v2h-2zM128 17h2v2h-2zM128 19h8v2h-8zM128 21h2v2h-2zM128 23h2v2h-2zM128 25h10v2h-10zM142 13h10v2h-10zM142 15h2v2h-2zM142 17h2v2h-2zM142 19h8v2h-8zM142 21h2v2h-2zM142 23h2v2h-2zM142 25h2v2h-2zM156 13h10v2h-10zM156 15h2v2h-2zM156 17h2v2h-2zM156 19h8v2h-8zM156 21h2v2h-2zM156 23h2v2h-2zM156 25h10v2h-10zM170 13h2v2h-2zM178 13h2v2h-2zM170 15h4v2h-4zM178 15h2v2h-2zM170 17h2v2h-2zM174 17h2v2h-2zM178 17h2v2h-2zM170 19h2v2h-2zM176 19h4v2h-4zM170 21h2v2h-2zM178 21h2v2h-2zM170 23h2v2h-2zM178 23h2v2h-2zM170 25h2v2h-2zM178 25h2v2h-2zM186 13h8v2h-8zM184 15h2v2h-2zM184 17h2v2h-2zM186 19h6v2h-6zM192 21h2v2h-2zM192 23h2v2h-2zM184 25h8v2h-8zM198 13h10v2h-10zM198 15h2v2h-2zM198 17h2v2h-2zM198 19h8v2h-8zM198 21h2v2h-2zM198 23h2v2h-2zM198 25h10v2h-10z"/>
+          <path fill="var(--logo-accent, #3ddc84)" d="M214 25h10v2h-10z"/>
+        </svg>
+      </div>
     </div>
     <div class="gauge" id="gauge" data-level="safe" data-state="running" role="meter" aria-label="공격 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="g-label">공격 진행도</span>
@@ -256,38 +441,40 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
       <span class="turn" id="turnBox">턴 <b id="turn">3</b></span>
       <span>행동력<span class="ap" id="ap" role="meter" aria-label="행동력"></span></span>
       <span>점수 <b id="score">0</b></span>
+      <button class="nc-btn" id="ncBtn" aria-label="알림 센터" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a4 4 0 0 0-4 4V8.6L2.6 11h10.8L12 8.6V5.5a4 4 0 0 0-4-4ZM6.3 12.5a1.8 1.8 0 0 0 3.4 0Z"/></svg><span class="nc-badge hidden" id="ncBadge">0</span></button>
     </div>
   </header>
 
   <div class="main">
     <aside class="panel" id="side">
       <div class="rail">
-        <button class="fold" id="sideExpand" aria-label="목표 · 메모 펼치기">▶</button>
-        <span class="v">목표 · 메모</span>
+        <button class="fold" id="sideExpand" aria-label="목표 · 지시사항 펼치기">▶</button>
+        <span class="v">목표 · 지시사항</span>
         <span class="cnt" id="railCnt">0/0</span>
       </div>
       <div class="side-body">
-        <div class="panel-h"><span>▶ 목표 MISSION</span><button class="fold" id="sideFold" aria-label="목표 · 메모 접기">◀</button></div>
+        <div class="panel-h"><button class="fold" id="sideFold" aria-label="목표 · 지시사항 접기">◀</button><span>목표 MISSION</span><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
+        <div class="stage" id="stageTitle">ISSUE 1<b>새벽의 로그인 폭주</b></div>
         <ul class="goals" id="goals"></ul>
-        <div class="panel-h memo-h"><span>메모</span></div>
-        <ul class="memo" id="memo"></ul>
+        <div class="panel-h orders-h"><span>지시사항</span></div>
+        <div class="orders" id="orders"></div>
       </div>
     </aside>
 
     <section class="center">
       <div class="panel">
-        <div class="panel-h"><span>DISPLAY</span></div>
+        <div class="panel-h"><span>DISPLAY</span><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
         <div class="crumb" id="crumb">/</div>
         <div class="doc" id="doc"></div>
       </div>
       <div class="panel">
-        <div class="panel-h"><span>EXPLORER</span></div>
+        <div class="panel-h"><span>EXPLORER</span><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
         <ul class="tree" id="tree"></ul>
       </div>
     </section>
 
     <section class="panel term">
-      <div class="panel-h"><span>TERMINAL</span><small id="hostTag">admin@srv-web01</small></div>
+      <div class="panel-h"><span>TERMINAL</span><small id="hostTag">admin@srv-web01</small><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
       <div class="term-body">
         <div class="log" id="log" aria-live="polite"></div>
         <div class="composer">
@@ -302,6 +489,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
   <div class="side-backdrop" id="backdrop"></div>
 </div>
 <div id="toasts" aria-live="assertive"></div>
+<aside class="nc" id="nc" aria-label="알림 센터" aria-hidden="true">
+  <div class="panel-h"><span>알림 센터</span><button class="fold nc-close" id="ncClose" aria-label="알림 센터 닫기">닫기</button></div>
+  <ul class="nc-list" id="ncList"></ul>
+  <div class="nc-empty" id="ncEmpty">최근 알림 없음</div>
+</aside>
 
 <script>
 (() => {
@@ -355,7 +547,10 @@ function pretty(segs){
 function setCwd(segs){ S.cwd = segs; updateWhere(); }
 
 /* ═════ 상단 바 ═════ */
-function setStage(text){ $("#stageTitle").textContent = text; }
+/* setStage("ISSUE 1", "새벽의 로그인 폭주") */
+function setStage(no, name){ $("#stageTitle").innerHTML = `${esc(no)}<b>${esc(name||"")}</b>`; }
+/* setLogo('<svg viewBox="0 0 240 40">…</svg>') */
+function setLogo(svg){ $("#logo").innerHTML = svg; }
 function setTurn(n){ const b = $("#turnBox"); $("#turn").textContent = n; b.classList.remove("flip"); void b.offsetWidth; b.classList.add("flip"); }
 /* 행동력 ●●○ : 남은 칸 cur, 전체 max */
 function setAP(cur, max){
@@ -392,7 +587,29 @@ function setGaugeState(st){
 const ICON = { attack:"!", hint:"?", ok:"✓", info:"i" };
 const TITLE = { attack:"공격 감지", hint:"힌트", ok:"조치 완료", info:"알림" };
 /* type: attack · hint · ok · info / ttl: 0 이면 닫을 때까지 유지 / body 는 HTML */
+const notices = []; let ncOpen = false, unread = 0;
+function ncItemHTML(n){
+  return `<span class="ic">${ICON[n.type]||"i"}</span><div><div class="tt"><span>${esc(n.title)}</span><span class="when">턴 ${esc(n.turn)}</span></div><div class="bd">${n.body}</div></div>`;
+}
+function renderNc(){ $("#ncList").innerHTML = notices.map(n => `<li class="nc-item" data-type="${n.type}">${ncItemHTML(n)}</li>`).join(""); $("#ncEmpty").classList.toggle("hidden", notices.length > 0); }
+function setUnread(n){ unread = n; const b = $("#ncBadge"); b.textContent = n > 99 ? "99+" : n; b.classList.toggle("hidden", !n); }
+function toggleCenter(open = !ncOpen){
+  ncOpen = open; const nc = $("#nc");
+  nc.classList.toggle("open", open); nc.setAttribute("aria-hidden", !open); $("#ncBtn").setAttribute("aria-expanded", open);
+  if (open){ setUnread(0); [...$("#toasts").children].forEach(t => t.remove()); }
+}
+function clearNotices(){ notices.length = 0; renderNc(); setUnread(0); }
+$("#ncBtn").onclick = e => { e.stopPropagation(); toggleCenter(); };
+$("#ncClose").onclick = () => toggleCenter(false);
+document.addEventListener("mousedown", e => { if (ncOpen && !e.target.closest("#nc,#ncBtn")) toggleCenter(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ncOpen) toggleCenter(false); });
+renderNc();
+
 function notify({ type="info", title, body="", ttl=6000 } = {}){
+  const rec = { type, title: title || TITLE[type], body, turn: $("#turn").textContent };
+  notices.unshift(rec);
+  if (ncOpen){ renderNc(); const li = $("#ncList").firstElementChild; if (li) li.classList.add("new"); return null; }
+  renderNc(); setUnread(unread + 1);
   const box = $("#toasts");
   while (box.children.length >= 4) box.firstElementChild.remove();
   const el = document.createElement("div");
@@ -404,11 +621,12 @@ function notify({ type="info", title, body="", ttl=6000 } = {}){
   let timer = ttl ? setTimeout(close, ttl) : 0;
   el.onmouseenter = () => { if (timer){ clearTimeout(timer); timer = 0; const l = el.querySelector(".life"); if (l) l.style.animationPlayState = "paused"; } };
   el.onmouseleave = () => { if (ttl && !timer) timer = setTimeout(close, 2500); };
+  el.onclick = e => { if (!e.target.closest(".x")) toggleCenter(true); };
   box.appendChild(el);
   return { el, close };
 }
 
-/* ═════ 목표 · 메모 (왼쪽, 접힘) ═════ */
+/* ═════ 목표 · 지시사항 (왼쪽, 접힘) ═════ */
 let goals = [];
 /* [{ id, text, state:"todo"|"done", count, total }] — 첫 번째 미완료가 '지금 할 목표'로 강조 */
 function setGoals(list){ goals = list.map(g => ({ state:"todo", ...g })); renderGoals(); }
@@ -427,8 +645,13 @@ function updateGoal(id, patch){
   Object.assign(g, patch); renderGoals();
   const li = document.querySelector(`.goal[data-id="${CSS.escape(id)}"]`); if (li) li.classList.add("flash");
 }
-function addMemo(html){ const li = document.createElement("li"); li.innerHTML = html; $("#memo").appendChild(li); return li; }
-function clearMemo(){ $("#memo").innerHTML = ""; }
+/* 지시사항: 지금 목표에 맞춘 상급자 지시. [{ from, text(HTML) }] — 목표가 바뀔 때 통째로 바꿔 넣는다 */
+function setOrders(list){
+  $("#orders").innerHTML = list.map(o => {
+    const from = o.from || "보안 파트장";
+    return `<div class="order"><span class="av">${esc(from.slice(0,1))}</span><div><div class="from">${esc(from)}<small>턴 ${esc($("#turn").textContent)}</small></div><div class="txt">${o.text}</div></div></div>`;
+  }).join("");
+}
 
 const app = $("#app"), narrow = matchMedia("(max-width:900px)");
 function setCollapsed(c){ app.classList.toggle("side-collapsed", c); store.set("sideCollapsed", c); }
@@ -613,24 +836,174 @@ setGoals([
   { id:"g3", text:"뚫린 계정 잠그기" },
   { id:"g4", text:"사고 보고서 제출" }
 ]);
-addMemo(`<span class="k">공격 IP</span> <span class="ip">203.0.113.47</span> ✓`);
-addMemo(`<span class="k">공격 IP</span> <span class="ip">???</span>`);
-addMemo(`<span class="k">확인한 파일</span> 2/4`);
+setOrders([
+  { from:"보안 파트장", text:"auth.log에서 같은 IP가 계속 두드리고 있지? 그 IP부터 방화벽에서 막아." },
+  { from:"보안 파트장", text:"사내망 직원 IP까지 막으면 업무 멈춘다. 확인하고 막아." }
+]);
 renderTree(); updateWhere();
 logEl.innerHTML = `<div class="welcome"><div class="t">✻ ROOT DEFENSE 보안 터미널</div><div>접속: <b>admin@srv-web01</b></div></div>`;
 openFile(["srv-web01","guide","02_차단하기.txt"]);
 setProgress(42); setGaugeState("running"); setAP(2, 3);
-setTimeout(() => notify({ type:"attack", body:"[ALERT 02:14:07] auth.log — 실패한 로그인 312건 / 60초" }), 500);
-setTimeout(() => notify({ type:"hint", body:"<code>ufw deny from [IP주소]</code>" }), 1500);
-if (!narrow.matches) input.focus();
+/* ═════ 시작화면 (이슈 #8) ═════
+   부팅 로그 → 경보 → 제목 → 게이지 95% 멈춤 → 입력 대기, 30초 입력 없으면 처음부터 반복.
+   defend 또는 빈 Enter로 시작 → emit("start") */
+const boot = (() => {
+  const el = $("#boot"), logB = $("#bLog"), out = $("#bOut"), cmd = $("#bCmd"), gEl = $("#bGauge");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const LINES = [
+    ["ok",    "[ OK ] 방화벽 모듈 로드"],
+    ["ok",    "[ OK ] 로그 감시 시작"],
+    ["alert", "[ALERT] 로그인 실패 312건 / 60초"],
+    ["alert", "[ALERT] 출발지 203.0.113.47 → srv-web01:22"]
+  ];
+  const SUB = "해커가 아니라, 막는 사람이 되어라";
+  let gen = 0, phase = "off", pct = 0, gaugeT = 0, idleT = 0, clockT = 0, clockS = 0;
+
+  /* 소리: 파일 없이 Web Audio로 만든다. 기본 음소거 */
+  let ac = null, soundOn = false;
+  function tone(freq, dur, type = "square", vol = .035, at = 0){
+    if (!soundOn || !ac) return;
+    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  const sfx = {
+    key(){ tone(1700 + Math.random()*300, .025, "square", .012); },
+    alert(){ tone(880, .14, "square", .04); tone(660, .14, "square", .04, .18); },
+    ok(){ tone(523, .1, "triangle", .06); tone(659, .1, "triangle", .06, .1); tone(784, .22, "triangle", .06, .2); }
+  };
+  $("#bSound").onclick = e => {
+    e.stopPropagation();
+    soundOn = !soundOn;
+    try { if (soundOn && !ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac && ac.state === "suspended") ac.resume(); } catch(err){ soundOn = false; }
+    $("#bSound").setAttribute("aria-pressed", soundOn); $("#bSound").setAttribute("aria-label", soundOn ? "소리 끄기" : "소리 켜기");
+    if (phase === "ready") cmd.focus();
+  };
+
+  const wait = (ms, g) => new Promise(r => setTimeout(() => r(g === gen), ms));
+  const show = id => $(id).classList.remove("b-hidden");
+  function line(cls, text){ const d = document.createElement("div"); d.className = "ln " + cls; d.textContent = text; logB.appendChild(d); return d; }
+  async function typeLine(cls, text, g){
+    const d = line(cls, "");
+    for (let i = 1; i <= text.length; i++){ d.textContent = text.slice(0, i); if (i % 2) sfx.key(); if (!await wait(18, g)) return false; }
+    return true;
+  }
+  function flash(){ if (reduce.matches) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+  function scramble(target, g){
+    const sub = $("#bSub"), pool = "!<>-_\\/[]{}=+*^?#01ABCDEF";
+    if (reduce.matches){ sub.textContent = target; return; }
+    const t0 = performance.now(), dur = 800;
+    (function step(now){
+      if (g !== gen) return;
+      const p = Math.min(1, (now - t0) / dur), n = Math.floor(target.length * p);
+      sub.textContent = target.slice(0, n) + [...target.slice(n)].map(c => c === " " ? " " : pool[Math.random()*pool.length|0]).join("");
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function title(g){
+    show("#bTitle");
+    const logo = $("#bLogo"), svg = $("#logo svg");
+    if (svg && !logo.children.length) ["g1","g2","base"].forEach(c => { const s = svg.cloneNode(true); s.setAttribute("class", c); logo.appendChild(s); });
+    logo.classList.remove("glitch"); void logo.offsetWidth; if (!reduce.matches) logo.classList.add("glitch");
+    scramble(SUB, g);
+  }
+  function setPct(v){
+    pct = v; const n = Math.round(v / 5);
+    $("#bBar").textContent = "█".repeat(n) + "░".repeat(20 - n);
+    $("#bPct").textContent = Math.round(v) + "%";
+    gEl.dataset.level = v >= 80 ? "danger" : v >= 60 ? "warn" : "";
+  }
+  function riseGauge(){
+    clearInterval(gaugeT);
+    gaugeT = setInterval(() => { if (pct >= 95){ clearInterval(gaugeT); return; } setPct(Math.min(95, pct + 1)); }, 160);
+  }
+  function tickClock(){
+    clearInterval(clockT); clockS = 2*3600 + 14*60 + 7;
+    const put = () => { const h = Math.floor(clockS/3600), m = Math.floor(clockS/60)%60, s = clockS%60;
+      $("#bClock").textContent = `srv-web01 · ${[h,m,s].map(x => String(x).padStart(2,"0")).join(":")}`; };
+    put(); clockT = setInterval(() => { clockS++; put(); }, 1000);
+  }
+  function armIdle(){ clearTimeout(idleT); idleT = setTimeout(() => { if (phase === "ready" && !cmd.value) play(); }, 30000); }
+  function ready(){
+    phase = "ready"; show("#bGauge"); show("#bPrompt");
+    if (pct < 40) setPct(40);
+    riseGauge(); cmd.disabled = false; cmd.focus(); armIdle();
+  }
+  function reset(){
+    clearInterval(gaugeT); clearTimeout(idleT);
+    logB.innerHTML = ""; out.innerHTML = ""; cmd.value = ""; cmd.disabled = true; setPct(0);
+    ["#bTitle","#bGauge","#bPrompt"].forEach(id => $(id).classList.add("b-hidden"));
+    $("#bSub").textContent = ""; el.classList.remove("flash","go","hide");
+  }
+  async function play(){
+    const g = ++gen; reset(); phase = "intro"; tickClock();
+    for (const [cls, text] of LINES.slice(0,2)) if (!await typeLine(cls, text, g)) return;
+    if (!await wait(250, g)) return;
+    flash(); sfx.alert();
+    for (const [cls, text] of LINES.slice(2)) if (!await typeLine(cls, text, g)) return;
+    if (!await wait(400, g)) return;
+    title(g);
+    if (!await wait(1000, g)) return;
+    ready();
+  }
+  /* 연출 중 아무 키 → 건너뛰고 입력창 */
+  function skip(){
+    if (phase !== "intro") return;
+    const g = ++gen; logB.innerHTML = ""; LINES.forEach(([c,t]) => line(c, t));
+    title(g); ready();
+  }
+  function say(html){ out.innerHTML = html; }
+  function start(){
+    if (phase !== "ready") return;
+    phase = "starting"; gen++; clearInterval(gaugeT); clearTimeout(idleT); cmd.disabled = true;
+    gEl.dataset.level = "safe";
+    say('<span class="ok">[ OK ] 방어 시작</span>'); sfx.ok();
+    setTimeout(() => {
+      el.classList.add("go");
+      setTimeout(() => {
+        el.classList.add("hide"); clearInterval(clockT); phase = "off";
+        setTimeout(() => { el.hidden = true; emit("start"); }, 450);
+      }, reduce.matches ? 0 : 650);
+    }, 1500);
+  }
+  function run(v){
+    const t = v.trim();
+    if (!t || t === "defend") return start();
+    if (t === "help") return say("defend를 입력하면 시작합니다");
+    say(`<span class="err">${esc(t.split(/\s+/)[0])}: command not found</span>\ndefend를 입력하면 시작합니다`);
+  }
+
+  cmd.addEventListener("keydown", e => {
+    if (e.isComposing || e.keyCode === 229) return;
+    armIdle();
+    if (e.key === "Enter"){ e.preventDefault(); const v = cmd.value; cmd.value = ""; run(v); }
+    else if (e.key.length === 1 || e.key === "Backspace") sfx.key();
+  });
+  $("#bGo").onclick = e => { e.stopPropagation(); if (phase === "intro") skip(); start(); };
+  document.addEventListener("keydown", e => { if (!el.hidden && phase === "intro" && e.target !== cmd){ e.preventDefault(); skip(); } });
+  el.addEventListener("pointerdown", e => { if (phase === "intro" && !e.target.closest("#bSound")) skip(); else if (phase === "ready" && !e.target.closest("button")) setTimeout(() => cmd.focus()); });
+
+  return {
+    open(){ el.hidden = false; play(); }
+  };
+})();
+
+/* 시작화면을 지나면 본 화면이 움직인다 */
+on("start", () => {
+  setTimeout(() => notify({ type:"attack", body:"[ALERT 02:14:07] auth.log — 실패한 로그인 312건 / 60초" }), 500);
+  setTimeout(() => notify({ type:"hint", body:"<code>ufw deny from [IP주소]</code>" }), 1500);
+  if (!narrow.matches) input.focus();
+});
+boot.open();
 
 /* 팀원이 기능을 붙이는 곳 */
 window.RD = {
-  state:S, commands, on, emit,
-  setStage, setTurn, setAP, setScore,
+  state:S, commands, on, emit, openBoot: boot.open,
+  setStage, setLogo, setTurn, setAP, setScore,
   setProgress, setGaugeState,
-  notify,
-  setGoals, updateGoal, addMemo, clearMemo,
+  notify, toggleCenter, clearNotices,
+  setGoals, updateGoal, setOrders,
   renderTree, setNodeState, flashNode,
   showDoc, openFile, logHTML,
   print, printHTML, work, clearTerminal, setCwd,
