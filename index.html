@@ -707,7 +707,7 @@ function toggleCenter(open = !ncOpen){
   nc.classList.toggle("open", open); nc.setAttribute("aria-hidden", !open); $("#ncBtn").setAttribute("aria-expanded", open);
   if (open){ setUnread(0); [...$("#toasts").children].forEach(t => t.remove()); }
 }
-function clearNotices(){ notices.length = 0; renderNc(); setUnread(0); }
+function clearNotices(){ notices.length = 0; renderNc(); setUnread(0); $("#toasts").innerHTML = ""; }
 $("#ncBtn").onclick = e => { e.stopPropagation(); toggleCenter(); };
 $("#ncClose").onclick = () => toggleCenter(false);
 document.addEventListener("mousedown", e => { if (ncOpen && !e.target.closest("#nc,#ncBtn")) toggleCenter(false); });
@@ -904,10 +904,10 @@ async function run(raw){
   S.busy = true; input.disabled = true;
   let ok = true;
   try { ok = (await c.run(args, text)) !== false; } catch(err){ ok = false; print(String(err), "err"); }
-  S.busy = false; input.disabled = false; cur = null; input.focus(); scrollLog();
+  S.busy = false; input.disabled = !!S.locked; cur = null; if (!S.locked) input.focus(); scrollLog();
   emit("command", { name, args, raw:text, found:true, ok });
 }
-function lockInput(locked, msg){ input.disabled = locked; input.placeholder = locked ? (msg || "입력 잠김") : "명령어 입력"; if (!locked) input.focus(); }
+function lockInput(locked, msg){ S.locked = locked; input.disabled = locked; input.placeholder = locked ? (msg || "입력 잠김") : "명령어 입력"; if (!locked) input.focus(); }
 
 /* 명령어 안내판: 지금 쓸 수 있는 명령어 + 한 줄 설명 (튜토리얼의 Game.setCommands가 그림) */
 function setCommands(list = []){
@@ -2204,7 +2204,7 @@ function startTutorial(){
   RD.setOrders([{ text:"어서 와. 선배가 남긴 메모부터 읽어 봐. 터미널 쓰는 법은 거기 다 있어." }]);
   RD.setTurn(1); RD.setAP(CONFIG.apPerTurn, CONFIG.apPerTurn); RD.setScore(0);
   RD.setProgress(0); RD.setGaugeState("stopped");
-  RD.clearTerminal(); RD.clearNotices();
+  RD.clearTerminal(); RD.clearNotices(); RD.lockInput(false);
   RD.showDoc(["srv-web01"], "", {});
   if (tut() && window.TUTORIAL_SCENARIO) tut().start(window.TUTORIAL_SCENARIO);
   else startStage(1);
@@ -2276,7 +2276,13 @@ function bumpGauge(d){
 }
 function startReattack(){
   const [, a2] = G.st.attackers;
-  if (G.blocked.has(a2)){ G.reattack.started = true; return; }   /* 미리 막아 둠 */
+  if (G.blocked.has(a2)){                         /* 미리 막아 둠: 방화벽에서 다 막히고 계정은 안 뚫린다 */
+    G.reattack.started = true; G.preBlocked = true;
+    RD.notify({ type:"ok", body:`[UFW BLOCK] ${a2} — 같은 패턴의 접속 시도를 방화벽이 막았어요` });
+    RD.updateGoal("acct", { state:"done", text:"뚫린 계정 없음 (미리 차단)" });
+    event("🛡", `재공격을 미리 막음 ${a2}`); order("locked");
+    return;
+  }
   G.reattack.started = true;
   const log = nodeAtPath(G.st.log); log.content += "\n" + reattackLog();
   RD.setGaugeState("running");
@@ -2464,7 +2470,7 @@ C.hint = { desc:"힌트", run(){
   const h = G.st.hints, [a1, a2] = G.st.attackers;
   const k = !G.seenLog ? "s1" : !G.blocked.has(a1) ? (G.grepped ? "s3" : "s2")
     : (G.reattack.started && !G.blocked.has(a2)) ? "s4" : !G.reattack.started && !G.blocked.has(a2) ? "wait"
-    : !G.lockedUsers.has(G.st.breached) ? "s5" : null;
+    : !(G.preBlocked || G.lockedUsers.has(G.st.breached)) ? "s5" : null;
   if (!k){ RD.print("남은 건 report 하나예요."); afterAction(); return; }
   G.hints++; event("💡", "힌트 사용", -3);
   RD.printHTML(`💡 ${h[k]}`); RD.notify({ type:"hint", body: h[k] });
@@ -2510,8 +2516,9 @@ function fail(){
 
 /* ═════ 점수 · 등급 ═════ */
 function grade(){
-  const st = G.st, dmg = G.lockedUsers.has(st.breached) ? 0 : 1;
-  const right = G.answers.filter((a, i) => a === st.report[i].ok).length;
+  const st = G.st, dmg = (G.preBlocked || G.lockedUsers.has(st.breached)) ? 0 : 1;
+  const okOf = i => (G.preBlocked && i === st.report.length - 1) ? st.report[i].a.indexOf("없음") : st.report[i].ok;
+  const right = G.answers.filter((a, i) => a === okOf(i)).length;
   const fp = G.fpEver;
   const parts = [
     ["대응 속도", Math.max(0, 30 - Math.max(0, G.turn - CONFIG.parTurns) * 3), 30],
@@ -2522,11 +2529,11 @@ function grade(){
   const total = Math.max(0, parts.reduce((s, p) => s + p[1], 0) - G.hints * 3);
   const rank = (!dmg && !fp && right === st.report.length && !G.hints) ? "S" : (!dmg && !fp) ? "A" : !dmg ? "B" : "C";
   const miss = [];
-  for (const ip of G.fpIPs) if (st.employees[ip]) miss.push(["오탐", `${st.employees[ip]}(${ip})를 막았어요. 3번 틀리고 로그인에 성공한 정상 직원이었어요.`]);
+  for (const ip of G.fpIPs) miss.push(["오탐", st.employees[ip] ? `${st.employees[ip]}(${ip})를 막았어요. 3번 틀리고 로그인에 성공한 정상 직원이었어요.` : `${ip}를 막았어요. 이번 공격과 관계없는 주소예요.`]);
   if (G.fpUndone) miss.push(["오탐·복구", "정상 직원을 잠깐 막았지만 바로 풀었어요. (감점 줄어듦)"]);
   for (const u of G.lockedUsers) if (u !== st.breached) miss.push(["오탐", `${u} 계정을 잠갔어요. ${u === "kim" ? "정상 IP에서 로그인한 직원이에요." : "이번 공격과 관계없는 계정이에요."}`]);
   if (dmg) miss.push(["피해 1건", `${st.breached} 계정이 살아 있어요. 로그 끝 Accepted password for ${st.breached} — 공격자는 이미 안에 들어와 있었어요.`]);
-  G.answers.forEach((a, i) => { if (a !== st.report[i].ok) miss.push(["보고서", st.report[i].miss]); });
+  G.answers.forEach((a, i) => { if (a !== okOf(i)) miss.push(["보고서", G.preBlocked && i === st.report.length - 1 ? "뚫린 계정 — 미리 막아서 뚫린 계정은 없음" : st.report[i].miss]); });
   if (G.hints) miss.push(["힌트", `힌트를 ${G.hints}번 썼어요.`]);
   return { parts, total, rank, miss, right };
 }
@@ -2540,7 +2547,7 @@ function showResult(win){
   const f = win ? null : st.fails[G.failKey];
   const goalsLine = [
     [G.seenLog, "공격 로그 찾기"], [G.blocked.size >= 2, `공격 IP 차단 ${G.blocked.size}/2`, G.blocked.size === 1],
-    [G.lockedUsers.has(st.breached), "뚫린 계정 잠그기"], [win, "사고 보고서 제출"]
+    [G.preBlocked || G.lockedUsers.has(st.breached), G.preBlocked ? "뚫린 계정 없음" : "뚫린 계정 잠그기"], [win, "사고 보고서 제출"]
   ].map(([ok, t, part]) => `<span class="${ok ? "ok" : part ? "part" : ""}">${ok ? "✓" : part ? "▸" : "□"} ${esc(t)}</span>`).join("");
   const decisive = !win ? ({ F1:"로그를 열지 않았다", F2:"첫 번째 공격 IP를 막지 않았다", F2o:"직원 IP만 막고 공격자는 그대로", F3:"두 번째 공격 IP를 놓쳤다" })[G.failKey] : "";
   const tl = G.timeline.map(e => `<li${!win && e.icon === "💀" ? ' class="key"' : ""}><span class="tn">턴 ${e.turn}</span><span>${e.icon} ${esc(e.text)}</span>${e.pts ? `<span class="pts ${e.pts < 0 ? "neg" : ""}">${e.pts > 0 ? "+" : ""}${e.pts}</span>` : ""}</li>`).join("")
@@ -2612,6 +2619,8 @@ function armResIdle(){
 }
 document.addEventListener("keydown", () => { if (phase === "result") armResIdle(); }, true);
 document.addEventListener("pointerdown", () => { if (phase === "result") armResIdle(); }, true);
+document.getElementById("result").addEventListener("scroll", () => { if (phase === "result") armResIdle(); }, { passive:true });
+document.addEventListener("wheel", () => { if (phase === "result") armResIdle(); }, { passive:true });
 
 /* 부스 순위 (이 브라우저에만 저장) */
 function loadRank(){ try { return JSON.parse(localStorage.getItem("rd:rank") || "[]"); } catch(e){ return []; } }
