@@ -12,7 +12,7 @@
 :root{
   --bg:#0a161c; --panel:#0f222b; --panel-2:#132a35; --line:#1d3a47;
   --head:#5cc8d6; --text:#d6e2e6; --muted:#7c929b; --dim:#4f6670;
-  --green:#3ddc84; --yellow:#f2c14e; --red:#ff5d5d; --orange:#ff9a3c;
+  --green:#3ddc97; --yellow:#f2c14e; --red:#ff5d5d; --orange:#ff9a3c;
   --blue:#2f6fe0; --cyan:#7fd6ff; --purple:#b48cff;
   --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --mono:"D2Coding","JetBrains Mono","SF Mono",Menlo,Consolas,"Noto Sans Mono CJK KR","Malgun Gothic",monospace;
@@ -55,10 +55,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .center{display:grid;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);gap:10px;min-height:0}
 
 /* ── 목표 · 지시사항 (왼쪽, 접힘) ───────────── */
-#side{position:relative}
-#side .rail{display:none}
-#app.side-collapsed #side .rail{display:flex}
-#app.side-collapsed #side .side-body{display:none}
+#panel-mission{position:relative}
+#panel-mission .rail{display:none}
+#app.side-collapsed #panel-mission .rail{display:flex}
+#app.side-collapsed #panel-mission .side-body{display:none}
 .rail{flex-direction:column;align-items:center;gap:12px;padding:10px 0;height:100%;width:100%}
 .rail .v{writing-mode:vertical-rl;color:var(--head);letter-spacing:.2em;font-size:13px}
 .rail .cnt{font-size:12px;color:var(--yellow)}
@@ -184,11 +184,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 #cmd:disabled{opacity:.5}
 .status{display:flex;justify-content:space-between;gap:10px;padding:5px 4px 0;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .status .where{color:var(--green);overflow:hidden;text-overflow:ellipsis}
-.suggest{position:absolute;left:12px;right:12px;bottom:calc(100% - 4px);background:#0b1b22;border:1px solid var(--line);border-radius:8px;
   list-style:none;margin:0;padding:4px;max-height:220px;overflow:auto;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
-.suggest li{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:12px;padding:4px 10px;border-radius:5px;cursor:pointer}
-.suggest li .n{color:var(--text)} .suggest li .d{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.suggest li.on{background:var(--panel-2)} .suggest li.on .n{color:var(--head)}
 
 /* ── 알림 팝업 (오른쪽 위) ─────────────── */
 #toasts{position:fixed;top:72px;right:18px;width:min(340px,calc(100vw - 36px));display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
@@ -216,7 +212,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 
 /* ── 창 스타일: 윈도우 95 테두리 + 맥식 버튼(오른쪽, 모양만) ── */
 :root{--radius:0px;--hi:#46707f;--hi2:#264451;--lo:#02070a;--lo2:#08151b;--title1:#0b2f63;--title2:#16758f}
-.raised,.panel,.topbar,.toast,.suggest{border:0!important;
+.raised,.panel,.topbar,.toast{border:0!important;
   box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 var(--hi2),inset -2px -2px 0 var(--lo2)}
 .panel{padding:3px;gap:0}
 .topbar{padding:8px 16px}
@@ -234,7 +230,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .doc,.tree,.log,.orders,.goals{background:#081419;margin:4px 0 0}
 .crumb{margin-top:4px}
 .goals{margin-top:4px;flex:none}
-.goal,.node,.suggest li{border-radius:0}
+.goal,.node{border-radius:0}
 .fold,.side-btn{background:#1b3440;color:var(--text);border:0;border-radius:0;padding:0 6px;min-width:20px;height:20px;line-height:20px;font-size:11px;
   box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset -2px -2px 0 var(--lo2)}
 .fold:active,.side-btn:active{box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi)}
@@ -245,7 +241,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .welcome{border-radius:0;border:1px dashed var(--dim)}
 .inbox{border:0;border-radius:0;background:#081419}
 .inbox:focus-within{outline:1px dotted var(--head);outline-offset:2px}
-.suggest{border-radius:0;background:var(--panel)}
 .g-track{border:0;border-radius:0;height:18px;padding:3px}
 .g-fill{border-radius:0;top:3px;bottom:3px;left:3px;
   -webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px)}
@@ -286,8 +281,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .nc-empty{position:absolute;inset:34px 0 0;display:grid;place-items:center;color:var(--muted);pointer-events:none}
 .toast{cursor:pointer}
 
+/* 명령어 안내판 */
+.commands{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line);font-size:12.5px;max-height:84px;overflow:auto}
+.commands .c-lbl{color:var(--dim);margin-right:2px}
+.commands .c-empty{color:var(--dim)}
+.cmd-chip{display:inline-flex;align-items:baseline;gap:6px;padding:2px 8px;background:#0b1d24;color:var(--text);
+  box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi2)}
+.cmd-chip b{font-weight:600;color:var(--head)}
+.cmd-chip i{font-style:normal;color:var(--muted)}
+.cmd-chip em{font-style:normal;font-size:10.5px;color:#0a161c;background:var(--green);padding:0 4px}
+.cmd-chip.new b{color:var(--green)}
+
 /* 터미널 · 로그 · 명령어는 칸이 맞아야 해서 고정폭 */
-.log,.composer,#cmd,.suggest,.doc.is-log,.doc .cmd,.g-num{font-family:var(--mono)}
+.log,.composer,#cmd,.commands,.doc.is-log,.doc .cmd,.g-num{font-family:var(--mono)}
 
 /* ── 시작화면: 뚫리기 직전의 터미널 (이슈 #8) ── */
 .boot{position:fixed;inset:0;z-index:100;display:grid;grid-template-columns:minmax(0,760px);justify-content:center;align-content:center;padding:16px;background:var(--bg);
@@ -375,11 +381,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
   .side-btn{display:inline-block;white-space:nowrap;flex:none}
   .tb-right{gap:10px;font-size:12px}
   .main,#app.side-collapsed .main{display:flex;flex-direction:column}
-  #side{position:fixed;z-index:40;top:0;left:0;bottom:0;width:min(300px,84vw);
+  #panel-mission{position:fixed;z-index:40;top:0;left:0;bottom:0;width:min(300px,84vw);
     transform:translateX(-105%);transition:transform .28s ease}
-  #app.side-open #side{transform:none}
-  #app #side .rail{display:none!important}
-  #app #side .side-body{display:flex!important}
+  #app.side-open #panel-mission{transform:none}
+  #app #panel-mission .rail{display:none!important}
+  #app #panel-mission .side-body{display:flex!important}
   .side-backdrop{display:block;position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .28s}
   #app.side-open .side-backdrop{opacity:1;pointer-events:auto}
   .center{grid-template-rows:auto auto}
@@ -446,7 +452,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
   </header>
 
   <div class="main">
-    <aside class="panel" id="side">
+    <aside class="panel" id="panel-mission">
       <div class="rail">
         <button class="fold" id="sideExpand" aria-label="목표 · 지시사항 펼치기">▶</button>
         <span class="v">목표 · 지시사항</span>
@@ -462,23 +468,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
     </aside>
 
     <section class="center">
-      <div class="panel">
+      <div class="panel" id="panel-display">
         <div class="panel-h"><span>DISPLAY</span><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
         <div class="crumb" id="crumb">/</div>
         <div class="doc" id="doc"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="panel-explorer">
         <div class="panel-h"><span>EXPLORER</span><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
         <ul class="tree" id="tree"></ul>
       </div>
     </section>
 
-    <section class="panel term">
+    <section class="panel term" id="panel-terminal">
       <div class="panel-h"><span>TERMINAL</span><small id="hostTag">admin@srv-web01</small><span class="lights" aria-hidden="true"><i class="min"></i><i class="max"></i><i class="cls"></i></span></div>
       <div class="term-body">
         <div class="log" id="log" aria-live="polite"></div>
+        <div class="commands" id="panel-commands" aria-label="쓸 수 있는 명령어"></div>
         <div class="composer">
-          <ul class="suggest hidden" id="suggest" role="listbox"></ul>
           <div class="inbox"><span class="p">❯</span>
             <input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="명령어 입력" aria-label="명령어 입력"></div>
           <div class="status"><span class="where" id="where">admin@srv-web01:~$</span><span>Tab 자동완성 · ↑↓ 이전 명령</span></div>
@@ -775,41 +781,20 @@ async function run(raw){
   emit("command", { name, args, found:true });
 }
 
-/* 자동완성: 첫 단어는 명령어 표, 그 뒤는 현재 폴더의 파일 · 폴더 */
-const sug = $("#suggest"); let sugItems = [], sugIdx = 0;
-function candidates(v){
-  const parts = v.split(/\s+/);
-  if (parts.length === 1){
-    if (!v) return [];
-    return Object.keys(commands).filter(k => k.startsWith(v) && k !== v).map(k => ({ fill:k + " ", n:commands[k].usage||k, d:commands[k].desc||"" }));
-  }
-  const last = parts[parts.length-1], base = last.includes("/") ? last.slice(0, last.lastIndexOf("/")+1) : "";
-  const dir = nodeAt(resolve(base || ".")); if (!dir || dir.type !== "dir") return [];
-  const pre = last.slice(base.length), before = v.slice(0, v.length - last.length);
-  return Object.keys(dir.children).filter(k => k.startsWith(pre) && k !== pre).map(k => {
-    const isDir = dir.children[k].type === "dir";
-    return { fill: before + base + k + (isDir ? "/" : " "), n: k + (isDir ? "/" : ""), d: isDir ? "폴더" : dir.children[k].locked ? "잠김" : "파일" };
-  });
+/* 명령어 안내판: 지금 쓸 수 있는 명령어 + 한 줄 설명 (튜토리얼의 Game.setCommands가 그림) */
+function setCommands(list = []){
+  const el = $("#panel-commands");
+  el.innerHTML = list.length
+    ? `<span class="c-lbl">명령어</span>` + list.map(c => `<span class="cmd-chip${c.isNew ? " new" : ""}" title="${esc(c.desc || "")}"><b>${esc(c.name)}</b>${c.desc ? `<i>${esc(c.desc)}</i>` : ""}${c.isNew ? `<em>NEW</em>` : ""}</span>`).join("")
+    : `<span class="c-empty">메모를 읽으면 명령어가 나타나요</span>`;
 }
-function showSug(){
-  sugItems = candidates(input.value); sugIdx = 0;
-  if (!sugItems.length){ sug.classList.add("hidden"); return; }
-  sug.innerHTML = sugItems.map((s,i) => `<li class="${i===sugIdx?"on":""}" data-i="${i}"><span class="n">${esc(s.n)}</span><span class="d">${esc(s.d)}</span></li>`).join("");
-  sug.classList.remove("hidden");
-}
-function moveSug(d){ sugIdx = (sugIdx + d + sugItems.length) % sugItems.length; [...sug.children].forEach((li,i) => li.classList.toggle("on", i === sugIdx)); sug.children[sugIdx].scrollIntoView({ block:"nearest" }); }
-function acceptSug(){ if (!sugItems.length) return; input.value = sugItems[sugIdx].fill; showSug(); }
-sug.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (!li) return; e.preventDefault(); sugIdx = +li.dataset.i; acceptSug(); input.focus(); });
 
-input.addEventListener("input", showSug);
+/* 자동완성은 튜토리얼 모듈의 Autocomplete가 #panel-terminal input에 붙는다 (목록이 열려 있으면 ↑↓·Tab을 먼저 가져감) */
 input.addEventListener("keydown", e => {
   if (e.isComposing || e.keyCode === 229) return;   /* 한글 입력 중 Enter 두 번 방지 */
-  const open = !sug.classList.contains("hidden");
-  if (e.key === "Tab"){ e.preventDefault(); if (!open) showSug(); acceptSug(); return; }
-  if (e.key === "Escape"){ sug.classList.add("hidden"); return; }
+  if (e.key === "Tab"){ e.preventDefault(); return; }   /* 입력창 밖으로 포커스가 빠지지 않게 */
   if (e.key === "ArrowUp" || e.key === "ArrowDown"){
     e.preventDefault();
-    if (open){ moveSug(e.key === "ArrowUp" ? -1 : 1); return; }
     if (!S.history.length) return;
     S.hIdx = e.key === "ArrowUp" ? Math.min(S.hIdx + 1, S.history.length - 1) : Math.max(S.hIdx - 1, -1);
     input.value = S.hIdx < 0 ? "" : S.history[S.history.length - 1 - S.hIdx];
@@ -817,7 +802,7 @@ input.addEventListener("keydown", e => {
   }
   if (e.key === "Enter"){
     e.preventDefault(); if (S.busy) return;
-    const v = input.value; input.value = ""; sug.classList.add("hidden"); S.hIdx = -1;
+    const v = input.value; input.value = ""; S.hIdx = -1;
     if (v.trim()){ S.history.push(v.trim()); S.history = S.history.slice(-50); store.set("history", S.history); }
     run(v);
   }
@@ -830,6 +815,10 @@ function on(ev, fn){ (handlers[ev] = handlers[ev] || []).push(fn); }
 function emit(ev, data){ (handlers[ev] || []).forEach(fn => fn(data)); }
 
 /* ═════ 첫 화면 (목업 상태) ═════ */
+setCommands([
+  { name:"ls", desc:"폴더 보기" }, { name:"cd", desc:"폴더 이동" }, { name:"cat", desc:"파일 열기" },
+  { name:"grep", desc:"글자 찾기" }, { name:"ufw", desc:"방화벽", isNew:true }
+]);
 setGoals([
   { id:"g1", text:"공격 로그 찾기", state:"done" },
   { id:"g2", text:"공격 IP 차단", total:2, count:1 },
@@ -999,7 +988,7 @@ boot.open();
 
 /* 팀원이 기능을 붙이는 곳 */
 window.RD = {
-  state:S, commands, on, emit, openBoot: boot.open,
+  state:S, commands, on, emit, openBoot: boot.open, setCommands,
   setStage, setLogo, setTurn, setAP, setScore,
   setProgress, setGaugeState,
   notify, toggleCenter, clearNotices,
