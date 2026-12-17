@@ -1,0 +1,835 @@
+<!--
+  ROOT DEFENSE · Team PLJ · STAGE 1 튜토리얼 모듈 (기능만, UI 없음)
+  원본: tutorial.html 의 [A] TUTORIAL MODULE 블록 3개를 그대로 뽑은 것. 연결 방법은 UI_연결_약속.md 참고.
+
+  붙이는 법
+    1) <style id="tut-style">  → 본 게임 HTML의 <head> 안
+    2) <script id="tut-module"> → <body> 끝
+    3) <script id="tut-complete"> → tut-module 바로 뒤 (순서 지킬 것)
+    4) STAGE 1 화면이 준비되면  Tutorial.start();
+
+  UI 쪽에서 해 줄 것 (자세한 건 UI_연결_약속.md §2~§4)
+    - 요소: #panel-explorer #panel-display #panel-terminal(안에 input) #panel-commands #panel-mission
+            파일 [data-path="srv-web01/..."]  로그 IP [data-ip="..."]  로그 계정 [data-user="..."]
+    - 호출: 명령 실행 "뒤에" Tutorial.onCommand(입력원문, { ok, cwd })
+            파일 열릴 때 Tutorial.onFileOpen(전체경로)
+    - Game 함수: unlockFile, startAlert, setGaugeCap, spawnAttack, showMessage, setMission,
+                 setCommands, getCompletions, getCwd, (선택) threatBlocked
+      → 없으면 콘솔 로그만 남기고 넘어간다 (에러 안 남).
+    - 게임이 물어볼 것: Tutorial.isCommandAvailable(name), Tutorial.isForgiving()
+
+  선택자 이름이 바뀌면 tut-module 맨 위 SEL 객체만 고치면 된다.
+  가이드 파일 텍스트는 Tutorial.GUIDE_FILES, 목표 문구는 Tutorial.MISSIONS 에서 가져다 쓰면 된다.
+-->
+
+<!-- ============================ [A] TUTORIAL MODULE : CSS (tut- 접두사만 사용) ============================ -->
+<style id="tut-style">
+  /* §6-3. position 은 원래 static 인 요소에만 .tut-hl-pos 로 붙인다 (UI 팀 레이아웃 보호) */
+  .tut-hl  { outline: 2px solid #3ddc97; outline-offset: 2px; animation: tut-pulse 1.2s ease-in-out infinite; z-index: 10; }
+  .tut-hl-pos { position: relative; }
+  @keyframes tut-pulse { 50% { outline-color: transparent; } }
+  .tut-dim { opacity: .3; pointer-events: none; transition: opacity .3s; }
+  #tut-tip { position: absolute; z-index: 20; background: #f5c451; color: #412402; display: none;
+             padding: 5px 9px; border-radius: 6px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+  #tut-tip.tut-show { display: block; }
+  #tut-tip::before { content: ""; position: absolute; left: 10px; top: -5px; border: 5px solid transparent; border-top: 0; border-bottom-color: #f5c451; }
+  #tut-tip.tut-above::before { top: auto; bottom: -5px; border-bottom: 0; border-top: 5px solid #f5c451; }
+
+  #tut-intro { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(1, 4, 9, .72); }
+  #tut-intro .tut-card { background: #161b22; border: 1px solid #3ddc97; border-radius: 8px; padding: 22px 26px; max-width: 380px; color: #e6edf3; text-align: center; }
+  #tut-intro .tut-kicker { color: #3ddc97; font-size: 11px; letter-spacing: .1em; margin: 0 0 8px; }
+  #tut-intro p { margin: 0 0 16px; line-height: 1.6; }
+  #tut-intro button { font: inherit; border-radius: 4px; padding: 6px 16px; cursor: pointer; }
+  #tut-intro .tut-go { background: #3ddc97; color: #04260f; border: 0; font-weight: bold; }
+  #tut-intro .tut-skip { display: block; margin: 12px auto 0; background: none; border: 0; color: #8b949e; text-decoration: underline; font-size: 12px; }
+
+  #tut-blocked { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.9); z-index: 35; pointer-events: none; opacity: 0;
+                 background: rgba(4, 38, 15, .92); border: 2px solid #3ddc97; color: #3ddc97; border-radius: 8px; padding: 14px 28px;
+                 text-align: center; font-weight: bold; letter-spacing: .12em; transition: opacity .25s, transform .25s; }
+  #tut-blocked.tut-show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #tut-blocked small { display: block; font-weight: normal; letter-spacing: 0; color: #c9d1d9; margin-top: 4px; }
+
+  /* 자동완성 (CLI 스타일): 회색 미리보기 글자 + 후보 목록 */
+  .tut-ac-ghost { position: absolute; z-index: 15; display: none; align-items: center; overflow: hidden; pointer-events: none; white-space: pre; box-sizing: border-box; }
+  .tut-ac-ghost .tut-ac-typed { visibility: hidden; }
+  .tut-ac-ghost .tut-ac-rest { color: #6e7681; }
+  .tut-ac-list { position: absolute; z-index: 25; display: none; min-width: 260px; max-width: 520px; padding: 4px; background: #0d1117; border: 1px solid #30363d;
+                 border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); font: 12px/1.45 ui-monospace, Consolas, "D2Coding", monospace; }
+  .tut-ac-list.tut-show { display: block; }
+  .tut-ac-item { display: flex; justify-content: space-between; gap: 16px; padding: 3px 8px; border-radius: 4px; color: #c9d1d9; cursor: pointer; white-space: nowrap; }
+  .tut-ac-item.tut-ac-sel { background: #1b4d3a; color: #fff; }
+  .tut-ac-desc { color: #8b949e; }
+  .tut-ac-sel .tut-ac-desc { color: #c8f3df; }
+  .tut-ac-new { color: #f5c451; font-size: 10px; margin-left: 6px; }
+  .tut-ac-keys { color: #6e7681; font-size: 11px; padding: 4px 8px 1px; margin-top: 3px; border-top: 1px solid #21262d; }
+</style>
+
+<!-- ============================ [A] TUTORIAL MODULE : 튜토리얼 진행 ============================ -->
+<script id="tut-module">
+const Tutorial = (() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // UI 팀과의 약속 (UI_연결_약속.md §2). 확정되면 이 블록만 고친다.
+  // ---------------------------------------------------------------------------
+  const SEL = {
+    explorer: '#panel-explorer',
+    display:  '#panel-display',
+    terminal: '#panel-terminal',
+    commands: '#panel-commands',
+    mission:  '#panel-mission',
+    termInput: '#panel-terminal input, #panel-terminal textarea',
+    file: p  => `[data-path="${p}"]`,
+    ip:   ip => `[data-ip="${ip}"]`,
+  };
+
+  const config = {
+    alertDelayMs: 2000,   // 3단계 alert → 다음 단계
+    soloDelayMs: 30000,   // 첫 차단 후 두 번째 공격까지
+    idleMs: 15000,        // solo 단계 무입력 → 테두리
+    gaugeCap: 70,         // 튜토리얼 중 게이지 상한
+    tickMs: 250,          // 강조 대상 재탐색 주기 (UI가 다시 그려도 따라감)
+  };
+
+  const F = {
+    start: 'srv-web01/guide/00_시작하기.txt',
+    logs:  'srv-web01/guide/01_로그보기.txt',
+    block: 'srv-web01/guide/02_차단하기.txt',
+    lock:  'srv-web01/guide/03_계정잠그기.txt',
+    auth:  'srv-web01/logs/auth.log',
+  };
+  const IP = { atk1: '203.0.113.47', atk2: '203.0.113.88', trap: '198.51.100.23' };
+
+  // §4 가이드 파일. [ ... ] 는 DISPLAY에서 명령어 표시(코드 스타일)로 렌더링한다. 클릭 입력은 없다 — 직접 입력한다.
+  const GUIDE_FILES = {
+    [F.start]: { locked: false, text: [
+      '# 00_시작하기.txt',
+      '오늘부터 우리 회사 서버는 네가 지킨다.',
+      '메모는 탐색기에서 클릭하거나, 터미널에 cat 파일이름 을 입력해서 열 수 있어.',
+      '터미널에 [cat 01_로그보기.txt] 를 입력해 봐. 앞 글자만 치고 Tab을 누르면 자동완성돼.',
+    ].join('\n') },
+    [F.logs]: { locked: false, text: [
+      '# 01_로그보기.txt',
+      '로그 = 서버에 누가 언제 접속했는지 남은 기록.',
+      '[cd ../logs] 로 logs 폴더에 가서, 실패한 로그인만 골라 보자.',
+      '→ [grep FAIL auth.log]',
+    ].join('\n') },
+    [F.block]: { locked: true, text: [
+      '# 02_차단하기.txt',
+      '같은 IP(인터넷 주소)가 계속 실패하고 있다면 공격이야.',
+      'ufw deny from 까지 입력하면 로그에 나온 IP 목록이 떠. 가장 많이 실패한 IP를 골라.',
+      '→ [ufw deny from (IP)]',
+    ].join('\n') },
+    [F.lock]: { locked: true, text: [
+      '# 03_계정잠그기.txt',
+      '로그 끝에 초록색 Accepted 줄이 있다면, 공격자가 이미 로그인한 거야.',
+      '공격자 IP로 로그인된 계정을 잠가서 더는 못 쓰게 하자.',
+      '→ [passwd -l (계정)]',
+    ].join('\n') },
+  };
+
+  // 명령어 목록 (패널·자동완성에 나오는 순서와 설명)
+  const COMMAND_INFO = {
+    cat:    '파일 내용 보기',
+    ls:     '폴더 안 목록 보기',
+    cd:     '폴더 이동',
+    grep:   '단어가 들어간 줄만 찾기',
+    ufw:    'IP 차단·해제 (방화벽)',
+    passwd: '계정 잠그기',
+    report: '사고 보고서 제출',
+    help:   '명령어 목록 보기',
+    clear:  '터미널 화면 지우기',
+  };
+  // 메모를 열면 열리는 명령어. 메모를 읽기 전에는 명령어 목록·자동완성에 나오지 않는다.
+  const MEMO_UNLOCKS = {
+    [F.start]: ['cat', 'help', 'clear'],
+    [F.logs]:  ['ls', 'cd', 'grep'],
+    [F.block]: ['ufw'],
+    [F.lock]:  ['passwd'],
+  };
+  // report 는 마지막 단계(report)에 들어갈 때 열린다.
+
+  // §7 STAGE 1 목표 체크리스트
+  const MISSIONS = [
+    '선배의 메모 확인하기',
+    '공격 로그 찾기',
+    '공격 IP 차단하기 (0/2)',
+    '뚫린 계정 잠그기',
+    '사고 보고서 제출하기',
+  ];
+
+  const TRAP_MSG = `이 IP는 3번 틀린 뒤 로그인에 성공했어요. 정상 직원일 수 있어요. ufw delete deny from ${IP.trap} 으로 풀어 주세요.`;
+  const TRAP_FIXED_MSG = '좋아요. 정상 직원의 접속을 다시 허용했어요.';
+
+  // ---------------------------------------------------------------------------
+  // 게임 로직 호출. Game 객체나 함수가 없으면 콘솔에만 남긴다 (스텁).
+  // ---------------------------------------------------------------------------
+  const game = () => (typeof Game !== 'undefined' ? Game : window.Game);
+  const has = name => { const g = game(); return !!g && typeof g[name] === 'function'; };
+  function G(name, ...args) {
+    if (has(name)) return game()[name](...args);
+    console.debug(`[Tutorial] Game.${name} 없음 (스텁)`, ...args);
+  }
+
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const norm = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+  const val = v => (typeof v === 'function' ? v() : v);
+  const denyRx = ip => new RegExp(`^ufw\\s+deny\\s+from\\s+${esc(ip)}$`);
+  const TERM = [SEL.termInput, SEL.terminal];
+  const explorerFile = p => [`${SEL.explorer} ${SEL.file(p)}`, SEL.file(p)];
+
+  // ---------------------------------------------------------------------------
+  // 상태
+  // ---------------------------------------------------------------------------
+  let i = -1;              // 현재 단계 index
+  let active = false;      // 튜토리얼 진행 중 (함정 감점 면제 기간)
+  let quiet = false;       // 건너뛰기 모드: 강조·말풍선·스포트라이트·자동완성 미리보기 없음
+  let idleArmed = false, idleOn = false, idleTimer = null;
+  let spawned = false;
+  let stepTimers = [], loop = null;
+  let hlEl = null, dimEls = [], tipEl = null;
+  let lastInfo = {};
+  const blocked = new Set();
+  const locked = new Set();
+  const unlocked = new Set();
+  const fresh = new Set();     // 새로 열렸고 아직 한 번도 안 쓴 명령어 (NEW 표시용)
+
+  function cwd() { return has('getCwd') ? game().getCwd() : lastInfo.cwd; }
+  // 현재 폴더를 알 수 있고 logs 가 아니면 true. 알 수 없으면 안내하지 않는다.
+  function needCd() { const d = cwd(); return typeof d === 'string' && !/(^|\/)logs\/?$/.test(d); }
+  function cdCmd() { const d = cwd(); return typeof d === 'string' && !d.includes('/') ? 'cd logs' : 'cd ../logs'; }
+
+  // ---- 명령어 해금 ----
+  const avail = name => unlocked.has(name);
+  function getCommands() {
+    return Object.keys(COMMAND_INFO).filter(avail).map(name => ({ name, desc: COMMAND_INFO[name], isNew: fresh.has(name) }));
+  }
+  function publishCommands() { const list = getCommands(); G('setCommands', list); emit('commands', list); }
+  function unlock(names) {
+    let changed = false;
+    names.forEach(n => { if (!unlocked.has(n)) { unlocked.add(n); fresh.add(n); changed = true; } });
+    if (changed) publishCommands();
+  }
+  const unlockAll = () => unlock(Object.keys(COMMAND_INFO));
+
+  function spawnSecond() {
+    if (spawned) return;
+    spawned = true;
+    G('spawnAttack', IP.atk2);
+    idleArmed = true;
+    restartIdle();
+  }
+
+  // ---------------------------------------------------------------------------
+  // §7 단계 정의 (명세 구조 + 확장 필드)
+  //   highlight : 선택자 배열(앞에서부터 처음 보이는 요소 1개만 강조). 함수면 매 틱 다시 계산.
+  //   suggest   : 자동완성 회색 미리보기로 보여 줄 명령 (튜토리얼 안내용, 건너뛰기·solo 에서는 없음)
+  //   mission / missionDone : 왼쪽 목표 체크리스트 index, 완료 시 done 처리 여부
+  //   accept    : 명령이 정규식에 맞아도 추가로 확인할 조건
+  //   doneIf    : 단계 진입 시 이미 해낸 상태면 바로 통과
+  // ---------------------------------------------------------------------------
+  const STEPS = [
+    { id: 'intro' },
+
+    { id: 'open-file', mission: 0,
+      highlight: explorerFile(F.start),
+      dim: [SEL.display, SEL.terminal, SEL.commands],
+      tip: '파일을 클릭해서 메모를 열어 보세요',
+      waitFor: [{ type: 'file', value: F.start }, { type: 'cmd', value: /^cat\s+(\S*\/)?00_시작하기\.txt$/ }] },
+
+    // 터미널·명령어 목록이 처음 등장 → 탐색기만 어둡게 (메모는 읽을 수 있게 둔다)
+    { id: 'first-command', mission: 0, missionDone: true,
+      highlight: TERM,
+      dim: [SEL.explorer],
+      tip: '회색 글자를 따라 입력하세요 · Tab 자동완성',
+      suggest: 'cat 01_로그보기.txt',
+      waitFor: { type: 'cmd', value: /^cat\s+(\S*\/)?01_로그보기\.txt$/ } },
+
+    { id: 'alert', auto: () => config.alertDelayMs,
+      onEnter: () => { G('startAlert', { speed: 'slow' }); G('setGaugeCap', config.gaugeCap); } },
+
+    { id: 'grep', mission: 1, missionDone: true,
+      highlight: TERM,
+      tip: () => (needCd() ? '먼저 logs 폴더로 이동하세요' : '실패한 로그인만 골라 보세요'),
+      suggest: () => (needCd() ? cdCmd() : 'grep FAIL auth.log'),
+      waitFor: { type: 'cmd', value: /^grep\s+FAIL\s+(\S*\/)?auth\.log$/ },
+      accept: c => c.includes('/') || !needCd(),
+      onDone: () => G('unlockFile', F.block) },
+
+    // 02 메모를 열어야 ufw 가 열린다 → 그 전엔 메모 파일을, 그 뒤엔 터미널을 강조
+    { id: 'first-block', mission: 2,
+      highlight: () => (avail('ufw') ? TERM : explorerFile(F.block)),
+      tip: () => (avail('ufw') ? '가장 많이 실패한 IP를 차단하세요' : '새 메모를 열어 보세요'),
+      suggest: () => (avail('ufw') ? 'ufw deny from ' : null),
+      waitFor: { type: 'cmd', value: denyRx(IP.atk1) },
+      doneIf: () => blocked.has(IP.atk1),
+      onDone: () => { threatBlocked(IP.atk1); G('setMission', 2, 'current', { label: '공격 IP 차단하기 (1/2)' }); } },
+
+    { id: 'solo', mission: 2, missionDone: true,
+      highlight: null,
+      idleHighlight: [SEL.ip(IP.atk2), `${SEL.explorer} ${SEL.file(F.auth)}`, ...TERM],
+      waitFor: { type: 'cmd', value: denyRx(IP.atk2) },
+      doneIf: () => blocked.has(IP.atk2),
+      onEnter: () => { later(config.soloDelayMs, spawnSecond); },
+      onDone: () => {
+        spawnSecond();
+        threatBlocked(IP.atk2);
+        G('setMission', 2, 'done', { label: '공격 IP 차단하기 (2/2)' });
+        G('unlockFile', F.lock);
+      } },
+
+    { id: 'lock-account', mission: 3, missionDone: true,
+      highlight: () => (avail('passwd') ? TERM : explorerFile(F.lock)),
+      tip: () => (avail('passwd') ? '공격자 IP로 로그인된 계정을 잠그세요' : '새 메모를 열어 보세요'),
+      suggest: () => (avail('passwd') ? 'passwd -l ' : null),
+      waitFor: { type: 'cmd', value: /^passwd\s+-l\s+backup$/ },
+      doneIf: () => locked.has('backup') },
+
+    { id: 'report', mission: 4, missionDone: true,
+      highlight: TERM,
+      tip: '보고서를 제출하세요',
+      suggest: 'report',
+      onEnter: () => unlock(['report']),
+      waitFor: { type: 'cmd', value: /^report$/ },
+      onDone: () => G('setGaugeCap', null) },
+  ];
+  const indexOf = id => STEPS.findIndex(s => s.id === id);
+
+  // ---------------------------------------------------------------------------
+  // 단계 진행
+  // ---------------------------------------------------------------------------
+  function later(ms, fn) { stepTimers.push(setTimeout(fn, ms)); }
+  function clearStepTimers() { stepTimers.forEach(clearTimeout); stepTimers = []; }
+
+  function go(n) {
+    clearStepTimers();
+    idleOn = false; idleArmed = false; clearTimeout(idleTimer);
+    i = n;
+    const s = STEPS[i];
+    if (!s) return finish();
+    if (s.mission != null) G('setMission', s.mission, 'current');
+    emit('step', { id: s.id, index: i, quiet });
+    if (s.onEnter) s.onEnter();
+    if (s.doneIf && s.doneIf()) return complete();
+    if (s.auto) later(val(s.auto), complete);
+    render();
+  }
+
+  function complete() {
+    const s = STEPS[i];
+    if (!s) return;
+    if (s.missionDone && s.mission != null) G('setMission', s.mission, 'done');
+    if (s.onDone) s.onDone();
+    go(i + 1);
+  }
+
+  function matches(s, type, value, info) {
+    if (!s || !s.waitFor) return false;
+    const list = Array.isArray(s.waitFor) ? s.waitFor : [s.waitFor];
+    return list.some(w => {
+      if (w.type !== type) return false;
+      if (type === 'file') return w.value === value;
+      if (info && info.ok === false) return false;
+      return w.value.test(value) && (!s.accept || s.accept(value, info));
+    });
+  }
+
+  function start() {
+    reset();
+    active = true;
+    MISSIONS.forEach((_, k) => G('setMission', k, 'todo'));
+    publishCommands();
+    i = 0;
+    emit('step', { id: 'intro', index: 0, quiet });
+    showIntro();
+    loop = setInterval(render, config.tickMs);
+  }
+
+  function begin() { hideIntro(); go(indexOf('open-file')); }
+
+  // §3 건너뛰기: alert 단계 상태로 바로 진입, 이후 강조·메모 없이 진행. 메모를 안 읽으니 명령어는 전부 연다.
+  function skip() {
+    if (!active) start();
+    hideIntro();
+    quiet = true;
+    unlockAll();
+    G('setMission', 0, 'done');
+    go(indexOf('alert'));
+  }
+
+  function finish() {
+    clearStepTimers(); clearTimeout(idleTimer); clearInterval(loop);
+    active = false; i = STEPS.length; idleOn = false;
+    clearHighlight(); setDim([]); placeTip(null, null); hideIntro();
+    unlockAll();
+    emit('finish', { quiet });
+  }
+
+  function reset() {
+    clearStepTimers(); clearTimeout(idleTimer); clearInterval(loop);
+    i = -1; active = false; quiet = false; idleArmed = false; idleOn = false; spawned = false;
+    blocked.clear(); locked.clear(); unlocked.clear(); fresh.clear(); lastInfo = {};
+    clearHighlight(); setDim([]); placeTip(null, null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // UI → 튜토리얼
+  // ---------------------------------------------------------------------------
+  // cmdString: 사용자가 입력한 원문. info(선택): { ok: 실행 성공 여부, cwd: 실행 후 현재 폴더 }
+  // 명령 실행이 끝난 뒤에 호출해 주면 cd 이후 폴더 판단이 정확해진다.
+  function onCommand(cmdString, info) {
+    const c = norm(cmdString);
+    lastInfo = info || {};
+    activity();
+    if (!c) return;
+    if (lastInfo.ok !== false) {
+      track(c);
+      if (fresh.delete(c.split(' ')[0])) publishCommands();
+    }
+    if (!active) return;
+    const s = STEPS[i];
+    if (matches(s, 'cmd', c, lastInfo)) return complete();
+    if (s && s.doneIf && s.doneIf()) return complete();
+    setTimeout(render, 0);
+  }
+
+  function onFileOpen(path) {
+    activity();
+    if (MEMO_UNLOCKS[path]) unlock(MEMO_UNLOCKS[path]);
+    if (!active) return;
+    if (matches(STEPS[i], 'file', path)) complete();
+    else setTimeout(render, 0);
+  }
+
+  // 자체 타이머가 있어서 호출하지 않아도 된다. 호출하면 solo 단계 테두리를 즉시 켠다.
+  function onIdle() {
+    if (!active || !STEPS[i] || !STEPS[i].idleHighlight || quiet) return;
+    idleOn = true; render();
+  }
+
+  // 차단·잠금 기록 + 함정(오탐) 안내
+  function track(c) {
+    let m;
+    if ((m = c.match(/^ufw\s+deny\s+from\s+(\S+)$/))) {
+      blocked.add(m[1]);
+      if (active && m[1] === IP.trap) G('showMessage', TRAP_MSG);
+    } else if ((m = c.match(/^ufw\s+delete\s+deny\s+from\s+(\S+)$/))) {
+      const was = blocked.delete(m[1]);
+      if (active && was && m[1] === IP.trap) G('showMessage', TRAP_FIXED_MSG);
+    } else if ((m = c.match(/^passwd\s+-l\s+(\S+)$/))) {
+      locked.add(m[1]);
+    }
+  }
+
+  // 자동완성 모듈이 회색 미리보기로 보여 줄 명령. 안내가 없는 단계면 null.
+  function getSuggestion() {
+    if (!active || quiet) return null;
+    const s = STEPS[i];
+    return s && s.suggest ? val(s.suggest) : null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 무입력 타이머 (solo 단계 전용)
+  // ---------------------------------------------------------------------------
+  function restartIdle() {
+    clearTimeout(idleTimer);
+    if (!active || quiet || !idleArmed || idleOn) return;
+    const s = STEPS[i];
+    if (!s || !s.idleHighlight) return;
+    idleTimer = setTimeout(() => { idleOn = true; render(); }, config.idleMs);
+  }
+  function activity() { restartIdle(); }
+
+  // ---------------------------------------------------------------------------
+  // §6 강조 시스템
+  // ---------------------------------------------------------------------------
+  function view() {
+    const s = STEPS[i];
+    if (!active || quiet || !s) return null;
+    if (s.idleHighlight) return idleOn ? { hl: s.idleHighlight, tip: null } : null;   // solo: 테두리만
+    if (!s.highlight) return null;
+    return { hl: val(s.highlight), tip: val(s.tip), dim: s.dim };
+  }
+
+  function visible(el) {
+    if (el.closest('.tut-dim')) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  // 선택자 목록을 앞에서부터 보고, 처음 보이는 요소 하나만 고른다 → "한 번에 한 곳"
+  function findTarget(list) {
+    for (const sel of [].concat(list || [])) {
+      let nodes;
+      try { nodes = document.querySelectorAll(sel); } catch (e) { continue; }
+      for (const el of nodes) if (visible(el)) return el;
+    }
+    return null;
+  }
+
+  function render() {
+    const v = view();
+    const el = v ? findTarget(v.hl) : null;
+    if (el !== hlEl) {
+      clearHighlight();
+      if (el) {
+        el.classList.add('tut-hl');
+        if (getComputedStyle(el).position === 'static') el.classList.add('tut-hl-pos');
+        hlEl = el;
+        if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+    setDim(v && v.dim ? v.dim : []);
+    placeTip(el, v ? v.tip : null);
+  }
+
+  function clearHighlight() {
+    document.querySelectorAll('.tut-hl').forEach(n => n.classList.remove('tut-hl', 'tut-hl-pos'));
+    hlEl = null;
+  }
+
+  function setDim(sels) {
+    const next = [];
+    sels.forEach(s => document.querySelectorAll(s).forEach(n => next.push(n)));
+    dimEls.forEach(n => { if (!next.includes(n)) n.classList.remove('tut-dim'); });
+    next.forEach(n => n.classList.add('tut-dim'));
+    dimEls = next;
+  }
+
+  // §6-4 대상 아래 8px, 화면 밖이면 위로. 자동완성 목록이 열려 있으면 목록과 겹치지 않게 그 바깥에 둔다.
+  function placeTip(el, text) {
+    if (!tipEl) {
+      if (!el || !text) return;
+      tipEl = document.createElement('div');
+      tipEl.id = 'tut-tip';
+      tipEl.setAttribute('role', 'status');
+      document.body.appendChild(tipEl);
+    }
+    if (!el || !text) { tipEl.classList.remove('tut-show'); return; }
+    if (tipEl.textContent !== text) tipEl.textContent = text;
+    tipEl.classList.add('tut-show');
+    let r = el.getBoundingClientRect();
+    const ac = document.querySelector('.tut-ac-list.tut-show');
+    if (ac && el.contains(document.activeElement)) {
+      const a = ac.getBoundingClientRect();
+      r = { left: r.left, top: Math.min(r.top, a.top), bottom: Math.max(r.bottom, a.bottom) };
+    }
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const above = r.bottom + 8 + h > window.innerHeight;
+    tipEl.classList.toggle('tut-above', above);
+    const top = above ? r.top - 8 - h : r.bottom + 8;
+    const left = Math.max(4, Math.min(r.left, window.innerWidth - w - 4));
+    tipEl.style.top = `${top + window.scrollY}px`;
+    tipEl.style.left = `${left + window.scrollX}px`;
+  }
+
+  document.addEventListener('click', activity, true);
+  document.addEventListener('keydown', activity, true);
+  window.addEventListener('resize', () => active && render());
+
+  // ---------------------------------------------------------------------------
+  // 오프닝 / THREAT BLOCKED 연출
+  // ---------------------------------------------------------------------------
+  function showIntro() {
+    hideIntro();
+    const box = document.createElement('div');
+    box.id = 'tut-intro';
+    box.innerHTML =
+      '<div class="tut-card">' +
+      '<p class="tut-kicker">출근 첫날 · 새벽 03:12</p>' +
+      '<p>오늘부터 보안 담당자입니다.<br>선배가 남긴 메모를 확인하세요.</p>' +
+      '<button type="button" class="tut-go">시작</button>' +
+      '<button type="button" class="tut-skip">튜토리얼 건너뛰기</button>' +
+      '</div>';
+    box.querySelector('.tut-go').addEventListener('click', begin);
+    box.querySelector('.tut-skip').addEventListener('click', skip);
+    document.body.appendChild(box);
+    box.querySelector('.tut-go').focus();
+  }
+  function hideIntro() { const n = document.getElementById('tut-intro'); if (n) n.remove(); }
+
+  // 미정: Game.threatBlocked 가 있으면 게임이 연출, 없으면 튜토리얼이 띄운다.
+  let blockedTimer = null;
+  function threatBlocked(ip) {
+    if (has('threatBlocked')) return G('threatBlocked', ip);
+    let n = document.getElementById('tut-blocked');
+    if (!n) { n = document.createElement('div'); n.id = 'tut-blocked'; document.body.appendChild(n); }
+    n.innerHTML = `THREAT BLOCKED<small>${ip} 차단 완료</small>`;
+    n.classList.add('tut-show');
+    clearTimeout(blockedTimer);
+    blockedTimer = setTimeout(() => n.classList.remove('tut-show'), 1600);
+  }
+
+  function emit(name, detail) { document.dispatchEvent(new CustomEvent(`tutorial:${name}`, { detail })); }
+
+  return {
+    start, skip, onCommand, onFileOpen, onIdle,
+    getCommands, getSuggestion,
+    isCommandAvailable: name => avail(name),
+    isActive: () => active,
+    isForgiving: () => active,          // true 인 동안 게임은 오탐 감점을 하지 않는다
+    isQuiet: () => quiet,
+    get step() { return STEPS[i] ? STEPS[i].id : (active ? null : 'done'); },
+    config, SEL, STEPS, GUIDE_FILES, MISSIONS, COMMAND_INFO, FILES: F, IPS: IP,
+  };
+})();
+window.Tutorial = Tutorial;
+</script>
+
+<!-- ============================ [A] TUTORIAL MODULE : 터미널 자동완성 (CLI 스타일) ============================ -->
+<script id="tut-complete">
+const Autocomplete = (() => {
+  'use strict';
+
+  // 명령어 문법. '<...>' 은 자리 표시, 나머지는 그대로 입력할 단어.
+  const GRAMMAR = {
+    cat:    [['<file>']],
+    ls:     [[], ['<dir>']],
+    cd:     [['<dir>']],
+    grep:   [['<word>', '<file>']],
+    ufw:    [['deny', 'from', '<ip>'], ['delete', 'deny', 'from', '<ip>']],
+    passwd: [['-l', '<user>']],
+    report: [[]], help: [[]], clear: [[]],
+  };
+  const LITERAL_DESC = { deny: '차단 규칙 추가', delete: '규칙 지우기', from: '어디서 온 접속인지', '-l': '잠그기 (lock)' };
+  const WORDS = [{ value: 'FAIL', desc: '로그인 실패한 줄' }, { value: 'Accepted', desc: '로그인 성공한 줄' }];
+  const MAX = 7;
+
+  let input = null, ghost = null, list = null;
+  let items = [], sel = 0, navigated = false, suppressed = false, forced = false, ghostText = '', exactHit = false;
+  let tick = null, observer = null;
+
+  const game = () => (typeof Game !== 'undefined' ? Game : window.Game);
+  const tut = () => (typeof Tutorial !== 'undefined' ? Tutorial : window.Tutorial);
+  const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const isSlot = t => /^<.+>$/.test(t);
+
+  function fromGame(kind, arg) {
+    const g = game();
+    if (!g || typeof g.getCompletions !== 'function') return [];
+    try { return (g.getCompletions(kind, arg) || []).map(x => (typeof x === 'string' ? { value: x } : x)); }
+    catch (e) { console.warn('[Autocomplete] Game.getCompletions 오류', e); return []; }
+  }
+  function commands() {
+    const t = tut();
+    if (t && t.getCommands) return t.getCommands().map(c => ({ value: c.name, desc: c.desc, isNew: c.isNew }));
+    return Object.keys(GRAMMAR).map(value => ({ value }));
+  }
+
+  // 앞글자 일치 먼저, 그다음 중간 일치 (예: "로그" → 01_로그보기.txt)
+  function filter(cands, prefix) {
+    const p = prefix.toLowerCase(), head = [], mid = [];
+    for (const c of cands) {
+      const v = c.value.toLowerCase();
+      if (v.startsWith(p)) head.push(c); else if (p && v.includes(p)) mid.push(c);
+    }
+    return head.concat(mid);
+  }
+
+  function parse(v) {
+    const body = v.replace(/^\s+/, '');
+    const parts = body.split(/\s+/);
+    const cur = parts.pop();
+    return { parts, cur, start: v.length - cur.length };
+  }
+
+  function paths(cur, dirsOnly) {
+    const k = cur.lastIndexOf('/');
+    const dir = cur.slice(0, k + 1), base = cur.slice(k + 1);
+    let ents = fromGame('path', dir);
+    if (dirsOnly) ents = ents.filter(e => e.value.endsWith('/'));
+    if (!cur || (base.startsWith('.') && !dir)) ents = ents.concat({ value: '../', desc: '상위 폴더' });
+    return filter(ents, base).map(e => ({ ...e, value: dir + e.value, desc: e.desc || (e.value.endsWith('/') ? '폴더' : '파일') }));
+  }
+
+  function source(spec, cur) {
+    if (!isSlot(spec)) return filter([{ value: spec, desc: LITERAL_DESC[spec] }], cur);
+    if (spec === '<word>') return filter(WORDS, cur);
+    if (spec === '<ip>') return filter(fromGame('ip'), cur);
+    if (spec === '<user>') return filter(fromGame('user'), cur);
+    if (spec === '<file>') return paths(cur, false);
+    if (spec === '<dir>') return paths(cur, true);
+    return [];
+  }
+
+  function candidates(parts, cur) {
+    if (!parts.length) return filter(commands(), cur);
+    const name = parts[0], args = parts.slice(1), pos = args.length;
+    if (!commands().some(c => c.value === name)) return [];
+    const pats = (GRAMMAR[name] || []).filter(p => p.length > pos && args.every((a, j) => isSlot(p[j]) || p[j] === a));
+    const out = [], seen = new Set();
+    for (const p of pats) for (const c of source(p[pos], cur)) if (!seen.has(c.value)) { seen.add(c.value); out.push(c); }
+    return out;
+  }
+
+  // ---- 계산 + 그리기 ----
+  function update() {
+    if (!input) return;
+    const v = input.value;
+    const focused = document.activeElement === input;
+    const atEnd = input.selectionStart === v.length && input.selectionEnd === v.length;
+    if (!focused || !atEnd) { items = []; ghostText = ''; return draw(); }
+
+    const { parts, cur } = parse(v);
+    let cands = suppressed ? [] : candidates(parts, cur);
+
+    // 튜토리얼 안내 명령: 회색 미리보기 + 같은 단어를 목록 맨 위로
+    const t = tut();
+    const sug = t && t.getSuggestion ? t.getSuggestion() : null;
+    ghostText = '';
+    if (sug && sug.startsWith(v)) {
+      ghostText = sug.slice(v.length);
+      const bare = s => String(s).replace(/\/$/, '');
+      const want = bare(sug.split(' ')[parts.length]);
+      const k = cands.findIndex(c => bare(c.value) === want);
+      if (k > 0) cands = [cands[k], ...cands.slice(0, k), ...cands.slice(k + 1)];
+    }
+    if (!ghostText && cur && cands[0] && cands[0].value.startsWith(cur)) ghostText = cands[0].value.slice(cur.length);
+
+    const prevKey = items.map(x => x.value).join('\n');
+    items = (cur || parts.length || forced) ? cands.slice(0, MAX) : [];
+    // 이미 끝까지 입력한 단어 하나만 남으면 목록은 닫는다 (Tab 은 띄어쓰기만 붙인다)
+    exactHit = items.length === 1 && items[0].value === cur && !cur.endsWith('/');
+    if (exactHit && !forced) items = [];
+    if (items.map(x => x.value).join('\n') !== prevKey) { sel = 0; navigated = false; }
+    draw();
+  }
+
+  function draw() {
+    if (!ghost) return;
+    // 회색 미리보기
+    if (ghostText && input && document.activeElement === input) {
+      const cs = getComputedStyle(input), r = input.getBoundingClientRect();
+      Object.assign(ghost.style, {
+        display: 'flex', left: `${r.left + scrollX}px`, top: `${r.top + scrollY}px`, width: `${r.width}px`, height: `${r.height}px`,
+        font: cs.font, letterSpacing: cs.letterSpacing,
+        paddingLeft: `${parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)}px`,
+        paddingRight: `${parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)}px`,
+      });
+      ghost.innerHTML = `<span style="transform:translateX(${-input.scrollLeft}px)"><span class="tut-ac-typed">${escHtml(input.value)}</span><span class="tut-ac-rest">${escHtml(ghostText)}</span></span>`;
+    } else ghost.style.display = 'none';
+
+    // 후보 목록
+    if (!items.length) { list.classList.remove('tut-show'); return; }
+    list.innerHTML = items.map((c, k) =>
+      `<div class="tut-ac-item${k === sel ? ' tut-ac-sel' : ''}" data-k="${k}"><span>${escHtml(c.value)}${c.isNew ? '<span class="tut-ac-new">NEW</span>' : ''}</span>` +
+      `<span class="tut-ac-desc">${escHtml(c.desc || '')}</span></div>`).join('') +
+      '<div class="tut-ac-keys">Tab 완성 · ↑↓ 고르기 · → 미리보기 받기 · Esc 닫기</div>';
+    list.classList.add('tut-show');
+    const r = input.getBoundingClientRect(), h = list.offsetHeight;
+    const above = r.bottom + 4 + h > innerHeight && r.top - 4 - h > 0;
+    list.style.left = `${Math.max(4, Math.min(r.left, innerWidth - list.offsetWidth - 4)) + scrollX}px`;
+    list.style.top = `${(above ? r.top - 4 - h : r.bottom + 4) + scrollY}px`;
+  }
+
+  function setValue(v) {
+    input.value = v;
+    input.setSelectionRange(v.length, v.length);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function accept(item) {
+    const { start } = parse(input.value);
+    suppressed = false; forced = false; navigated = false;
+    setValue(input.value.slice(0, start) + item.value + (item.value.endsWith('/') ? '' : ' '));
+  }
+
+  function acceptGhost(all) {
+    if (!ghostText) return false;
+    const part = all ? ghostText : ghostText.match(/^\s*\S*\s?/)[0];
+    setValue(input.value + part);
+    return true;
+  }
+
+  // 문서 캡처 단계에서 먼저 받는다 → UI 쪽 Enter/↑↓ 처리보다 앞선다
+  function onKey(e) {
+    if (!input || e.target !== input || e.isComposing) return;
+    const open = items.length > 0;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    switch (e.key) {
+      case 'Tab':
+        stop();
+        if (open) accept(items[sel]);
+        else if (exactHit) setValue(input.value + ' ');
+        else if (!acceptGhost(false)) { forced = true; suppressed = false; update(); }
+        return;
+      case 'ArrowDown': case 'ArrowUp':
+        if (!open) return;
+        stop();
+        sel = (sel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+        navigated = true; draw();
+        return;
+      case 'ArrowRight':
+        if (input.selectionStart === input.value.length && ghostText) { stop(); acceptGhost(true); }
+        return;
+      case 'Enter':
+        if (open && navigated) { stop(); accept(items[sel]); return; }
+        items = []; ghostText = ''; draw();
+        setTimeout(update, 0);    // UI가 실행 후 입력창을 비우면 다시 계산
+        return;
+      case 'Escape':
+        if (open || ghostText) { stop(); suppressed = true; forced = false; items = []; ghostText = ''; draw(); }
+        return;
+      default:
+        setTimeout(update, 0);
+    }
+  }
+
+  function attach(el) {
+    if (!el || el === input) return;
+    detach();
+    input = el;
+    ghost = document.createElement('div'); ghost.className = 'tut-ac-ghost'; ghost.setAttribute('aria-hidden', 'true');
+    list = document.createElement('div'); list.className = 'tut-ac-list'; list.setAttribute('role', 'listbox');
+    document.body.append(ghost, list);
+    list.addEventListener('mousedown', e => {
+      const it = e.target.closest('.tut-ac-item');
+      if (!it) return;
+      e.preventDefault();
+      accept(items[Number(it.dataset.k)]);
+    });
+    input.addEventListener('input', onInput);
+    input.addEventListener('focus', update);
+    input.addEventListener('click', update);
+    input.addEventListener('blur', onBlur);
+    tick = setInterval(() => { if (document.activeElement === input) update(); }, 300);
+    update();
+  }
+  function onInput() { suppressed = false; forced = false; update(); }
+  function onBlur() { setTimeout(() => { if (document.activeElement !== input) { items = []; ghostText = ''; draw(); } }, 120); }
+
+  function detach() {
+    if (!input) return;
+    input.removeEventListener('input', onInput);
+    input.removeEventListener('focus', update);
+    input.removeEventListener('click', update);
+    input.removeEventListener('blur', onBlur);
+    clearInterval(tick);
+    ghost.remove(); list.remove();
+    input = ghost = list = null; items = []; ghostText = '';
+  }
+
+  document.addEventListener('keydown', onKey, true);
+  addEventListener('resize', () => draw());
+  document.addEventListener('tutorial:step', () => setTimeout(update, 0));
+  document.addEventListener('tutorial:commands', () => setTimeout(update, 0));
+
+  // 터미널 입력창을 찾아 자동으로 붙는다. UI가 나중에 그리면 나타날 때까지 기다린다.
+  function autoAttach() {
+    const t = tut();
+    const selector = (t && t.SEL && t.SEL.termInput) || '#panel-terminal input';
+    const el = document.querySelector(selector);
+    if (el) return attach(el);
+    if (observer) return;
+    observer = new MutationObserver(() => {
+      const found = document.querySelector(selector);
+      if (found) { observer.disconnect(); observer = null; attach(found); }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoAttach); else autoAttach();
+
+  return { attach, detach, refresh: update, GRAMMAR };
+})();
+window.Autocomplete = Autocomplete;
+</script>
