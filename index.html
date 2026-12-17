@@ -181,6 +181,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .inbox .p{color:var(--green);font-weight:700}
 #cmd{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:15px;caret-color:var(--green)}
 #cmd::placeholder{color:var(--dim)}
+#cmd.ghosting::placeholder{color:transparent}
 #cmd:disabled{opacity:.5}
 .status{display:flex;justify-content:space-between;gap:10px;padding:5px 4px 0;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .status .where{color:var(--green);overflow:hidden;text-overflow:ellipsis}
@@ -2186,6 +2187,14 @@ if (window.Autocomplete){
     hint: [[]], end: [[]], pwd: [[]]
   });
 }
+
+/* 자동완성 회색 글자가 보이는 동안엔 입력창 안내 문구를 숨긴다 (겹침 방지) */
+(function watchGhost(){
+  const g = document.querySelector(".tut-ac-ghost"), cmd = document.getElementById("cmd");
+  if (!g) return setTimeout(watchGhost, 300);
+  const sync = () => cmd.classList.toggle("ghosting", !!g.style.display && g.style.display !== "none");
+  new MutationObserver(sync).observe(g, { attributes:true, attributeFilter:["style"] }); sync();
+})();
 
 /* 튜토리얼 중엔 열린 명령어만 */
 const tut = () => window.Tutorial;
