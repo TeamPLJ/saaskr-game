@@ -1093,24 +1093,11 @@ const boot = (() => {
   const SUB = "해커가 아니라, 막는 사람이 되어라";
   let gen = 0, phase = "off", pct = 0, gaugeT = 0, idleT = 0, clockT = 0, clockS = 0;
 
-  /* 소리: 파일 없이 Web Audio로 만든다. 기본 음소거 */
-  let ac = null, soundOn = false;
-  function tone(freq, dur, type = "square", vol = .035, at = 0){
-    if (!soundOn || !ac) return;
-    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
-  }
-  const sfx = {
-    key(){ tone(1700 + Math.random()*300, .025, "square", .012); },
-    alert(){ tone(880, .14, "square", .04); tone(660, .14, "square", .04, .18); },
-    ok(){ tone(523, .1, "triangle", .06); tone(659, .1, "triangle", .06, .1); tone(784, .22, "triangle", .06, .2); }
-  };
+  /* 소리 버튼: 아이콘만 켜고 끄는 장식 (소리는 내지 않는다) */
+  let soundOn = false;
   $("#bSound").onclick = e => {
     e.stopPropagation();
     soundOn = !soundOn;
-    try { if (soundOn && !ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac && ac.state === "suspended") ac.resume(); } catch(err){ soundOn = false; }
     $("#bSound").setAttribute("aria-pressed", soundOn); $("#bSound").setAttribute("aria-label", soundOn ? "소리 끄기" : "소리 켜기");
     if (phase === "ready") cmd.focus();
   };
@@ -1120,7 +1107,7 @@ const boot = (() => {
   function line(cls, text){ const d = document.createElement("div"); d.className = "ln " + cls; d.textContent = text; logB.appendChild(d); return d; }
   async function typeLine(cls, text, g){
     const d = line(cls, "");
-    for (let i = 1; i <= text.length; i++){ d.textContent = text.slice(0, i); if (i % 2) sfx.key(); if (!await wait(18, g)) return false; }
+    for (let i = 1; i <= text.length; i++){ d.textContent = text.slice(0, i); if (!await wait(18, g)) return false; }
     return true;
   }
   function flash(){ if (reduce.matches) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
@@ -1174,7 +1161,7 @@ const boot = (() => {
     const g = ++gen; reset(); phase = "intro"; tickClock();
     for (const [cls, text] of LINES.slice(0,2)) if (!await typeLine(cls, text, g)) return;
     if (!await wait(250, g)) return;
-    flash(); sfx.alert();
+    flash();
     for (const [cls, text] of LINES.slice(2)) if (!await typeLine(cls, text, g)) return;
     if (!await wait(400, g)) return;
     title(g);
@@ -1192,7 +1179,7 @@ const boot = (() => {
     if (phase !== "ready") return;
     phase = "starting"; gen++; clearInterval(gaugeT); clearTimeout(idleT); cmd.disabled = true;
     gEl.dataset.level = "safe";
-    say('<span class="ok">[ OK ] 방어 시작</span>'); sfx.ok();
+    say('<span class="ok">[ OK ] 방어 시작</span>');
     setTimeout(() => {
       el.classList.add("go");
       setTimeout(() => {
@@ -1212,7 +1199,6 @@ const boot = (() => {
     if (e.isComposing || e.keyCode === 229) return;
     armIdle();
     if (e.key === "Enter"){ e.preventDefault(); const v = cmd.value; cmd.value = ""; run(v); }
-    else if (e.key.length === 1 || e.key === "Backspace") sfx.key();
   });
   $("#bGo").onclick = e => { e.stopPropagation(); if (phase === "intro") skip(); start(); };
   document.addEventListener("keydown", e => { if (!el.hidden && phase === "intro" && e.target !== cmd){ e.preventDefault(); skip(); } });
